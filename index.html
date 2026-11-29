@@ -6,10 +6,10 @@
 <title>Udhaar Chase</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0f7b4a">
+<meta name="color-scheme" content="only light">
 <link rel="apple-touch-icon" href="icon-192.png">
 <style>
-  :root{--g:#0f7b4a;--g2:#e2f3ea;--btn:#0f7b4a;--red:#c8352b;--redbtn:#cf3a2e;--red2:#fdebe9;--owe:#c0322a;--ink:#12201a;--mute:#5f7068;--line:#e4eae6;--bg:#f0f4f1;--bg2:#e2e9e5;--card:#fff;--field:#fff;--fline:#d8e1db;--soft:#f6f9f7;--amber:#f2b400;--warn-bg:#fff6dc;--info-bg:#e6f0fd;--dock:rgba(255,255,255,.86);--ring:rgba(15,123,74,.16);--sh:0 1px 2px rgba(14,40,28,.05),0 10px 26px -8px rgba(14,40,28,.14);color-scheme:light dark}
-  @media(prefers-color-scheme:dark){:root{--g:#4fd69a;--g2:#143627;--btn:#138a58;--red:#ff8379;--redbtn:#d4433a;--red2:#3b1c1a;--owe:#ff8a80;--ink:#e8f1ec;--mute:#93a79c;--line:#22322a;--bg:#0b130f;--bg2:#060b08;--card:#131f19;--field:#0e1813;--fline:#2b3d33;--soft:#101b15;--warn-bg:#3a3014;--info-bg:#15283f;--dock:rgba(19,31,25,.86);--ring:rgba(79,214,154,.22);--sh:0 1px 2px rgba(0,0,0,.3),0 12px 30px -8px rgba(0,0,0,.55)}.av{background:hsl(var(--h) 35% 21%)!important;color:hsl(var(--h) 70% 80%)!important}}
+  :root{color-scheme:only light;--g:#0f7b4a;--g2:#e2f3ea;--btn:#0f7b4a;--red:#c8352b;--redbtn:#cf3a2e;--red2:#fdebe9;--owe:#c0322a;--ink:#12201a;--mute:#5f7068;--line:#e4eae6;--bg:#f0f4f1;--bg2:#e2e9e5;--card:#fff;--field:#fff;--fline:#d8e1db;--soft:#f6f9f7;--amber:#f2b400;--warn-bg:#fff6dc;--info-bg:#e6f0fd;--dock:rgba(255,255,255,.86);--ring:rgba(15,123,74,.16);--sh:0 1px 2px rgba(14,40,28,.05),0 10px 26px -8px rgba(14,40,28,.14);color-scheme:light dark}
   *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
   body{font-family:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","Noto Sans Kannada","Noto Sans Devanagari",sans-serif;background:var(--bg2);color:var(--ink);display:flex;justify-content:center;-webkit-font-smoothing:antialiased;line-height:1.4}
   .phone{width:100%;max-width:440px;min-height:100vh;background:var(--bg);position:relative;padding-bottom:124px;box-shadow:0 0 0 1px var(--line)}
@@ -1272,7 +1272,7 @@ function saveSec(sec) {
     const ids = new Set(st.upis.map(u => u.id));
     S.customers.forEach(c => { if (c.upiId && !ids.has(c.upiId)) delete c.upiId; });
   }
-  if (sec === 'nudge') Object.assign(s, { nudge: $('#sNudge').checked, nudgeTime: $('#sNudgeTime').value || '10:00' });
+  if (sec === 'nudge') { Object.assign(s, { nudge: $('#sNudge').checked, nudgeTime: $('#sNudgeTime').value || '10:00' }); setTimeout(checkNudge, 1500); }
   st = null; save(); toast('Saved'); go('settings');
 }
 
@@ -1457,12 +1457,14 @@ async function askNotify() {
   await setupBackgroundNudge();
   return true;
 }
+// One nudge per day per chosen time: changing the time allows a fresh nudge today.
+const nudgeKey = () => todayISO() + '@' + (S.settings.nudgeTime || '10:00');
 async function showNudge(test) {
   const n = nudgeText();
-  const opts = { body: n.body, icon: 'icon-192.png', badge: 'icon-192.png', tag: 'daily-nudge', data: { url: location.href } };
+  const opts = { body: n.body, icon: 'icon-192.png', badge: 'icon-192.png', tag: 'daily-nudge', renotify: true, vibrate: [200, 100, 200], data: { url: location.href } };
   try {
     if (swReg) await swReg.showNotification(n.title, opts); else new Notification(n.title, opts);
-    if (!test) { S.settings.nudgeLast = todayISO(); save(); }
+    if (!test) { S.settings.nudgeLast = nudgeKey(); save(); }
   } catch (e) { toast('Could not show notification'); }
 }
 // Hand the latest summary to the service worker (it cannot read localStorage).
@@ -1470,7 +1472,7 @@ async function syncNudgeData() {
   if (!('caches' in window)) return;
   try {
     const c = await caches.open('vk-nudge');
-    await c.put('nudge.json', new Response(JSON.stringify({ ...nudgeText(), enabled: !!S.settings.nudge, time: S.settings.nudgeTime || '10:00', last: S.settings.nudgeLast || '' })));
+    await c.put('nudge.json', new Response(JSON.stringify({ ...nudgeText(), enabled: !!S.settings.nudge, time: S.settings.nudgeTime || '10:00', last: S.settings.nudgeLast || '', key: nudgeKey() })));
   } catch (e) {}
 }
 async function setupBackgroundNudge() {
@@ -1484,13 +1486,13 @@ function checkNudge() {
   const s = S.settings;
   if (!s.nudge || !('Notification' in window) || Notification.permission !== 'granted') return;
   const now = new Date(), [h, m] = (s.nudgeTime || '10:00').split(':').map(Number);
-  if (s.nudgeLast !== todayISO() && now.getHours() * 60 + now.getMinutes() >= h * 60 + m) showNudge();
+  if (s.nudgeLast !== nudgeKey() && now.getHours() * 60 + now.getMinutes() >= h * 60 + m) showNudge();
 }
 const _save = save;
 save = () => { _save(); syncNudgeData(); cloudSoon(); };
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('sw.js').then(r => { swReg = r; syncNudgeData(); if (S.settings.nudge) setupBackgroundNudge(); }).catch(() => {});
-  navigator.serviceWorker.addEventListener('message', e => { if (e.data === 'nudge-shown') { S.settings.nudgeLast = todayISO(); _save(); } });
+  navigator.serviceWorker.addEventListener('message', e => { if (e.data === 'nudge-shown') { S.settings.nudgeLast = nudgeKey(); _save(); } });
 }
 setInterval(checkNudge, 60 * 1000);
 setTimeout(checkNudge, 3000);

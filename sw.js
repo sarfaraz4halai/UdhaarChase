@@ -1,5 +1,5 @@
 // Udhaar Chase service worker: offline shell + daily nudge notifications.
-const SHELL = 'vk-shell-v29';
+const SHELL = 'vk-shell-v31';
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(SHELL).then(c => c.addAll(['./', 'index.html', 'manifest.json', 'icon-192.png', 'icon-512.png'])).then(() => self.skipWaiting()));
 });
@@ -20,9 +20,10 @@ async function maybeNudge() {
   if (!n.enabled) return;
   const now = new Date(), today = localISO(now);
   const [h, m] = (n.time || '10:00').split(':').map(Number);
-  if (n.last === today || now.getHours() * 60 + now.getMinutes() < h * 60 + m) return;
-  await self.registration.showNotification(n.title, { body: n.body, icon: 'icon-192.png', badge: 'icon-192.png', tag: 'daily-nudge' });
-  n.last = today;
+  const key = today + '@' + (n.time || '10:00');
+  if (n.last === key || now.getHours() * 60 + now.getMinutes() < h * 60 + m) return;
+  await self.registration.showNotification(n.title, { body: n.body, icon: 'icon-192.png', badge: 'icon-192.png', tag: 'daily-nudge', renotify: true, vibrate: [200, 100, 200] });
+  n.last = key;
   await c.put('nudge.json', new Response(JSON.stringify(n)));
   (await self.clients.matchAll()).forEach(cl => cl.postMessage('nudge-shown'));
 }
