@@ -1,5 +1,5 @@
 // Udhaar Chase service worker: offline shell + daily nudge notifications.
-const SHELL = 'vk-shell-v31';
+const SHELL = 'vk-shell-v33';
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(SHELL).then(c => c.addAll(['./', 'index.html', 'manifest.json', 'icon-192.png', 'icon-512.png'])).then(() => self.skipWaiting()));
 });
@@ -27,6 +27,14 @@ async function maybeNudge() {
   await c.put('nudge.json', new Response(JSON.stringify(n)));
   (await self.clients.matchAll()).forEach(cl => cl.postMessage('nudge-shown'));
 }
+// Morning push from the server: show this phone's own summary (no customer data travels).
+self.addEventListener('push', e => e.waitUntil((async () => {
+  let n = null;
+  try { const res = await (await caches.open('vk-nudge')).match('nudge.json'); if (res) n = await res.json(); } catch (err) {}
+  if (n && n.enabled === false) return;
+  await self.registration.showNotification(n ? n.title : 'Udhaar Chase', { body: n ? n.body : 'See who to chase today.', icon: 'icon-192.png', badge: 'icon-192.png', tag: 'daily-nudge', renotify: true });
+  if (n) { const today = localISO(new Date()); n.last = today + '@' + (n.time || '10:00'); await (await caches.open('vk-nudge')).put('nudge.json', new Response(JSON.stringify(n))); }
+})()));
 self.addEventListener('periodicsync', e => { if (e.tag === 'daily-nudge') e.waitUntil(maybeNudge()); });
 self.addEventListener('notificationclick', e => {
   e.notification.close();

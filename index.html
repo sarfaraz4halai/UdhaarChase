@@ -1227,6 +1227,7 @@ function Settings() {
       <div class="card" style="padding:4px 14px">
         ${[['shop', '<svg class="ic"><use href="#i-store"/></svg> Shop details', esc(s.shop || '')], ['upi', '<svg class="ic"><use href="#i-card"/></svg> UPI IDs', n ? n + ' saved' : 'Not set'], ['nudge', '<svg class="ic"><use href="#i-bell"/></svg> Daily reminder', s.nudge ? 'On, ' + (s.nudgeTime || '10:00') : 'Off'], ['backup', '<svg class="ic"><use href="#i-archive"/></svg> Backup & restore', '']]
           .map(([k, l, v]) => `<div class="setrow" onclick="st=null;go('settings','${k}')"><span>${l}</span><span class="muted">${v} ›</span></div>`).join('')}
+        <div class="setrow" onclick="shareApp()"><span><svg class="ic"><use href="#i-upload"/></svg> Share this app</span><span class="muted">WhatsApp ›</span></div>
       </div>
       <button class="btn light" style="margin-top:6px" onclick="if(confirm('Erase everything on this phone and start again? Save a backup file first if you need it.')){localStorage.removeItem(KEY);S=seed();st=null;go('onboarding')}">Start over</button>`;
     return;
@@ -1272,7 +1273,7 @@ function saveSec(sec) {
     const ids = new Set(st.upis.map(u => u.id));
     S.customers.forEach(c => { if (c.upiId && !ids.has(c.upiId)) delete c.upiId; });
   }
-  if (sec === 'nudge') { Object.assign(s, { nudge: $('#sNudge').checked, nudgeTime: $('#sNudgeTime').value || '10:00' }); setTimeout(checkNudge, 1500); }
+  if (sec === 'nudge') { Object.assign(s, { nudge: $('#sNudge').checked, nudgeTime: $('#sNudgeTime').value || '10:00' }); setTimeout(checkNudge, 1500); if (s.nudge) enablePush(); else disablePush(); }
   st = null; save(); toast('Saved'); go('settings');
 }
 
@@ -1454,7 +1455,7 @@ async function askNotify() {
   if (!('Notification' in window)) { toast('Notifications not supported here'); return false; }
   const p = Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission;
   if (p !== 'granted') { toast('Please allow notifications'); return false; }
-  await setupBackgroundNudge();
+  await setupBackgroundNudge(); enablePush();
   return true;
 }
 // One nudge per day per chosen time: changing the time allows a fresh nudge today.
@@ -1488,10 +1489,57 @@ function checkNudge() {
   const now = new Date(), [h, m] = (s.nudgeTime || '10:00').split(':').map(Number);
   if (s.nudgeLast !== nudgeKey() && now.getHours() * 60 + now.getMinutes() >= h * 60 + m) showNudge();
 }
+
+/* ---------- Morning push (server wakes the phone; text is built on the phone) ---------- */
+const b64ToU8 = b => { const p = '='.repeat((4 - b.length % 4) % 4), r = atob((b + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from([...r].map(c => c.charCodeAt(0))); };
+const pushDocUrl = id => `https://firestore.googleapis.com/v1/projects/${FIREBASE_CONFIG.projectId}/databases/(default)/documents/pushSubs/${id}?key=${FIREBASE_CONFIG.apiKey}`;
+const subId = ep => { let h = 0; for (const ch of ep) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return 's' + h.toString(36) + ep.length.toString(36); };
+async function enablePush() {
+  try {
+    if (!swReg || !('PushManager' in window) || Notification.permission !== 'granted') return;
+    const r = await fetch('/api/vapid'); if (!r.ok) return;
+    const { key } = await r.json(); if (!key) return;
+    let sub = await swReg.pushManager.getSubscription();
+    if (!sub) sub = await swReg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToU8(key) });
+    const id = subId(sub.endpoint);
+    if (S.settings.pushId === id) return;
+    const w = await fetch(pushDocUrl(id), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: { sub: { stringValue: JSON.stringify(sub) }, at: { stringValue: new Date().toISOString() } } }) });
+    if (w.ok) { S.settings.pushId = id; _save(); track('push_enabled'); } else track('push_failed', { status: w.status });
+  } catch (e) { track('push_failed', { status: 'error' }); }
+}
+async function disablePush() {
+  try {
+    const id = S.settings.pushId; delete S.settings.pushId; _save();
+    if (id) fetch(pushDocUrl(id), { method: 'DELETE' }).catch(() => {});
+    const sub = swReg && await swReg.pushManager.getSubscription(); if (sub) await sub.unsubscribe();
+  } catch (e) {}
+}
+/* ---------- Share the app with other shopkeepers ---------- */
+function shareText() {
+  const url = location.origin + '/';
+  return { url, text: `I use Udhaar Chase to keep my udhaar khata and send payment reminders, just by speaking. Free, no login needed.\nCheck customers ✓. Cheque customers ₹\n${url}` };
+}
+async function shareApp() {
+  const { url, text } = shareText();
+  track('app_shared_tap');
+  try {
+    if (navigator.share) {
+      let data = { title: 'Udhaar Chase', text };
+      try {
+        const blob = await (await fetch('icon-512.png')).blob();
+        const file = new File([blob], 'udhaar-chase.png', { type: 'image/png' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) data.files = [file];
+      } catch (e) {}
+      await navigator.share(data); track('app_shared', { method: data.files ? 'share_image' : 'share' }); return;
+    }
+  } catch (e) { if (e && e.name === 'AbortError') return; }
+  window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank');
+  track('app_shared', { method: 'whatsapp_link' });
+}
 const _save = save;
 save = () => { _save(); syncNudgeData(); cloudSoon(); };
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
-  navigator.serviceWorker.register('sw.js').then(r => { swReg = r; syncNudgeData(); if (S.settings.nudge) setupBackgroundNudge(); }).catch(() => {});
+  navigator.serviceWorker.register('sw.js').then(r => { swReg = r; syncNudgeData(); if (S.settings.nudge) { setupBackgroundNudge(); enablePush(); } }).catch(() => {});
   navigator.serviceWorker.addEventListener('message', e => { if (e.data === 'nudge-shown') { S.settings.nudgeLast = nudgeKey(); _save(); } });
 }
 setInterval(checkNudge, 60 * 1000);
