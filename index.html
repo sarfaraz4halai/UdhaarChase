@@ -7,6 +7,12 @@
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0f7b4a">
 <meta name="color-scheme" content="only light">
+<meta name="description" content="Voice-first udhaar khata for kirana shops. Record credit, see who owes, send a reminder with a UPI link. Free, no login.">
+<meta property="og:title" content="Udhaar Chase · Check customers ✓. Cheque customers ₹">
+<meta property="og:description" content="Keep your udhaar khata and send payment reminders, just by speaking. Free, no login.">
+<meta property="og:image" content="https://udhaarchase.vercel.app/icon-512.png">
+<meta property="og:url" content="https://udhaarchase.vercel.app/">
+<meta property="og:type" content="website">
 <link rel="apple-touch-icon" href="icon-192.png">
 <style>
   :root{color-scheme:only light;--g:#0f7b4a;--g2:#e2f3ea;--btn:#0f7b4a;--red:#c8352b;--redbtn:#cf3a2e;--red2:#fdebe9;--owe:#c0322a;--ink:#12201a;--mute:#5f7068;--line:#e4eae6;--bg:#f0f4f1;--bg2:#e2e9e5;--card:#fff;--field:#fff;--fline:#d8e1db;--soft:#f6f9f7;--amber:#f2b400;--warn-bg:#fff6dc;--info-bg:#e6f0fd;--dock:rgba(255,255,255,.86);--ring:rgba(15,123,74,.16);--sh:0 1px 2px rgba(14,40,28,.05),0 10px 26px -8px rgba(14,40,28,.14);color-scheme:light dark}
@@ -1524,13 +1530,8 @@ async function shareApp() {
   track('app_shared_tap');
   try {
     if (navigator.share) {
-      let data = { title: 'Udhaar Chase', text };
-      try {
-        const blob = await (await fetch('icon-512.png')).blob();
-        const file = new File([blob], 'udhaar-chase.png', { type: 'image/png' });
-        if (navigator.canShare && navigator.canShare({ files: [file] })) data.files = [file];
-      } catch (e) {}
-      await navigator.share(data); track('app_shared', { method: data.files ? 'share_image' : 'share' }); return;
+      const data = { title: 'Udhaar Chase', text };
+      await navigator.share(data); track('app_shared', { method: 'share' }); return;
     }
   } catch (e) { if (e && e.name === 'AbortError') return; }
   window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank');
