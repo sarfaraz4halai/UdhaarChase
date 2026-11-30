@@ -7,6 +7,8 @@
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0f7b4a">
 <meta name="color-scheme" content="only light">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <meta name="description" content="Voice-first udhaar khata for kirana shops. Record credit, see who owes, send a reminder with a UPI link. Free, no login.">
 <meta property="og:title" content="Udhaar Chase · Check customers ✓. Cheque customers ₹">
 <meta property="og:description" content="Keep your udhaar khata and send payment reminders, just by speaking. Free, no login.">
@@ -17,7 +19,7 @@
 <style>
   :root{color-scheme:only light;--g:#0f7b4a;--g2:#e2f3ea;--btn:#0f7b4a;--red:#c8352b;--redbtn:#cf3a2e;--red2:#fdebe9;--owe:#c0322a;--ink:#12201a;--mute:#5f7068;--line:#e4eae6;--bg:#f0f4f1;--bg2:#e2e9e5;--card:#fff;--field:#fff;--fline:#d8e1db;--soft:#f6f9f7;--amber:#f2b400;--warn-bg:#fff6dc;--info-bg:#e6f0fd;--dock:rgba(255,255,255,.86);--ring:rgba(15,123,74,.16);--sh:0 1px 2px rgba(14,40,28,.05),0 10px 26px -8px rgba(14,40,28,.14);color-scheme:light dark}
   *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-  body{font-family:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","Noto Sans Kannada","Noto Sans Devanagari",sans-serif;background:var(--bg2);color:var(--ink);display:flex;justify-content:center;-webkit-font-smoothing:antialiased;line-height:1.4}
+  body{font-family:"Plus Jakarta Sans","Inter",system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","Noto Sans Kannada","Noto Sans Devanagari",sans-serif;background:var(--bg2);color:var(--ink);display:flex;justify-content:center;-webkit-font-smoothing:antialiased;line-height:1.4}
   .phone{width:100%;max-width:440px;min-height:100vh;background:var(--bg);position:relative;padding-bottom:124px;box-shadow:0 0 0 1px var(--line)}
   header{position:relative;overflow:hidden;color:#fff;padding:calc(18px + env(safe-area-inset-top)) 18px 24px;display:flex;align-items:center;justify-content:space-between;gap:12px;border-radius:0 0 32px 32px;background:radial-gradient(120% 100% at 100% 0%,rgba(255,255,255,.18),transparent 55%),radial-gradient(80% 90% at 0% 110%,rgba(0,0,0,.22),transparent 60%),linear-gradient(150deg,#0b6a42,#0f7b4a 55%,#14935b)}
   .phone:has(.sum) header{padding-bottom:68px}
@@ -67,7 +69,8 @@
   .list .item{display:flex;align-items:center;gap:12px;padding:12px 2px;border-bottom:1px solid var(--line);cursor:pointer;border-radius:12px;transition:background .15s}
   .list .item:active{background:var(--soft)}
   .list .item:last-child{border-bottom:0}
-  .who{flex:1;min-width:0;font-weight:600;font-size:15.5px}
+  .who{flex:1;min-width:0;font-weight:700;font-size:15.5px;color:var(--ink);letter-spacing:-.1px}
+  .who .muted{font-weight:500}
   .item>b{font-size:16px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
   .item .muted{font-weight:400;margin-top:1px;font-size:13px}
   .pill{font-size:11px;font-weight:700;padding:3px 9px;border-radius:20px;background:var(--red2);color:var(--red);margin-left:8px;vertical-align:2px}
@@ -122,12 +125,17 @@
   .sug div{padding:13px 14px;border-bottom:1px solid var(--line);cursor:pointer}
   .sug div:last-child{border-bottom:0}
   .sug div:active{background:var(--g2)}
-  .setrow{display:flex;justify-content:space-between;align-items:center;padding:17px 4px;border-bottom:1px solid var(--line);cursor:pointer;font-size:16px;font-weight:600}
+  .setrow{display:flex;justify-content:space-between;align-items:center;padding:17px 4px;border-bottom:1px solid var(--line);cursor:pointer;font-size:16px;font-weight:700;color:var(--ink);letter-spacing:-.1px}
+  .setrow .muted{font-weight:600}
   .setrow:last-child{border-bottom:0}
+  .remind-btn{background:#1f5fbf;color:#fff;box-shadow:0 6px 16px rgba(31,95,191,.28)}
   .back{background:none;border:0;color:var(--g);font-size:15px;font-weight:700;cursor:pointer;margin-bottom:12px;font-family:inherit;padding:6px 0}
   details summary{cursor:pointer}
   input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
   input[type=number]{-moz-appearance:textfield}
+  input[type=date]{cursor:pointer}
+  input[type=date]::-webkit-datetime-edit{flex:1}
+  input[type=date]::-webkit-calendar-picker-indicator{display:block;opacity:.8;cursor:pointer;width:22px;height:22px;margin-left:auto}
   .pb-btn{flex:0 0 52px;height:52px;border:1.5px solid var(--fline);border-radius:14px;background:var(--g2);font-size:20px;cursor:pointer}
   .save-bar{position:sticky;bottom:0;padding:12px 0 calc(8px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 30%)}
   .ic{width:1.15em;height:1.15em;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.2em}
@@ -200,7 +208,8 @@ let save = () => localStorage.setItem(KEY, JSON.stringify(S));
 /* ---------- Helpers ---------- */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
-const inr = n => '₹' + Math.round(n).toLocaleString('en-IN');
+const r2 = n => Math.round((+n || 0) * 100) / 100;
+const inr = n => { const v = r2(n); return '₹' + v.toLocaleString('en-IN', { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 }); };
 const av = (n, cid, cls) => { let h = 0; for (const ch of String(n)) h = (h * 31 + ch.charCodeAt(0)) % 360; const p = String(n).trim().split(/\s+/); return `<span class="av ${cls || ''}" style="--h:${h}"${cid ? ` onclick="go('customer','${cid}')"` : ''}>${esc(((p[0] || '?')[0] + (p[1] ? p[1][0] : '')).toUpperCase())}</span>`; };
 const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
 const fmtDate = d => d ? new Date(d + 'T00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : 'No date';
@@ -418,7 +427,7 @@ async function toggleMic() {
     return;
   }
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) return toast('Voice needs Chrome. Type it instead.');
+  if (!SR) return voiceUnsupported();
   if (rec) { rec.stop(); return; }
   rec = new SR(); rec.lang = S.settings.lang; rec.interimResults = true; rec.maxAlternatives = 5;
   $('#mic').classList.add('on'); toast('🎤 Listening… say “Name 200 Friday”');
@@ -550,7 +559,10 @@ function localParse(text) {
     customer = byFirst.length === 1 ? byFirst[0].name : byFirst.length > 1 ? byFirst[0].first : fuzzyCustomer(words[0] || '');
   }
 
-  const isPay = /\b(paid|payed|diya|de diya|jama|kotta|kottidare|kottru|received)\b/.test(t);
+  const tp = t.replace(/\bpay\s+(by|on|before|next|in|tomorrow|kal|naale|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/g, ' due ');
+  const isCredit = /\b(udhaar|udhar|udaar|udhari|credit|baaki|baki|loan|lent|le gaya|liya|tagondu)\b/.test(tp);
+  const payWord = /\b(paid|payed|pay|payment|paying|diya|de diya|de gaya|jama|kotta|kottidare|kottru|received|receive|got|mila|mil gaya|wapas|vapas|returned|return|cleared|settled|cash|collected)\b/.test(tp);
+  const isPay = payWord && (!isCredit || /\b(paid|payment|received|jama|returned|wapas|vapas|cleared|settled)\b/.test(tp));
   const amtMatch = t.match(/(?:rs\.?|₹|rupees?)\s*(\d+)|(\d+)\s*(?:rs|rupees?|rupaye|rupay)\b/);
   const nums = [...t.matchAll(/\d+(?:\.\d+)?/g)].map(m => +m[0]);
   if (isPay) {
@@ -697,7 +709,7 @@ function Confirm() {
         <button class="pb-btn" title="Pick from phonebook" onclick="pickContactForEntry()"><svg class="ic"><use href="#i-contacts"/></svg></button>
         <input placeholder="Last name (optional)" value="${esc(d.newLast)}" oninput="draft.newLast=this.value">
       </div>
-      <input style="margin-top:8px" inputmode="numeric" placeholder="Mobile (optional, for WhatsApp)" value="${esc(d.newPhone)}" oninput="draft.newPhone=this.value">` : ''}`;
+      <input style="margin-top:8px" inputmode="tel" placeholder="Mobile (optional) · 98765 43210" value="${esc(fmtPhone(d.newPhone))}" oninput="draft.newPhone=phoneInput(this)">` : ''}`;
   $('#app').innerHTML = `
     <button class="back" onclick="track('entry_cancelled',{edit:!!draft.editId});${d.back ? `go('customer','${d.back}')` : `go('home')`}"><svg class="ic"><use href="#i-back"/></svg> Cancel</button>
     <div class="card">
@@ -712,8 +724,8 @@ function Confirm() {
         <button class="pa ${d.type === 'payment' ? 'act' : ''}" onclick="keepDraft();draft.type='payment';Confirm()"><svg class="ic"><use href="#i-down"/></svg> Payment</button>
       </div>
       <label>Amount</label>
-      <div class="money ${(d.unsure || []).includes('total') && d.src !== 'manual' ? 'warn' : ''}"><span>₹</span><input type="number" inputmode="decimal" id="cTotal" value="${d.total || ''}" placeholder="0" oninput="draft.total=+this.value"></div>
-      ${d.editId ? `<label>Entry date</label><input type="date" id="cAt" value="${d.at || todayISO()}" onchange="draft.at=this.value">` : ''}
+      <div class="money ${(d.unsure || []).includes('total') && d.src !== 'manual' ? 'warn' : ''}"><span>₹</span><input type="number" inputmode="decimal" id="cTotal" value="${d.total || ''}" placeholder="0" oninput="draft.total=+this.value;drawItemsTotal()"></div>
+      ${d.editId || d.type === 'payment' ? `<label>${d.type === 'payment' ? 'Payment received on' : 'Entry date'}</label><input type="date" id="cAt" max="${todayISO()}" value="${d.at || todayISO()}" onchange="draft.at=this.value">` : ''}
       ${d.type === 'credit' ? `
         <label>Pay by date</label><input type="date" id="cDue" value="${d.due || addDays(7)}" onchange="draft.due=this.value">
         <label>Items <span class="muted" style="font-weight:400">(optional)</span></label>
@@ -722,15 +734,17 @@ function Confirm() {
           ${d.items.map((it, i) => `<div class="it-row">
             <input placeholder="e.g. Sugar" value="${esc(it.name)}" oninput="draft.items[${i}].name=this.value">
             <input placeholder="1 kg" value="${it.qty && !(it.qty === 1 && !it.unit) ? it.qty + (it.unit && it.unit !== 'pc' ? ' ' + esc(it.unit) : '') : ''}" oninput="draft.items[${i}].qty=parseFloat(this.value)||1;draft.items[${i}].unit=this.value.replace(/[\\d.\\s]/g,'')">
-            <input type="number" inputmode="decimal" placeholder="—" value="${it.price || ''}" oninput="draft.items[${i}].price=+this.value">
+            <input type="number" inputmode="decimal" placeholder="—" value="${it.price || ''}" oninput="draft.items[${i}].price=+this.value;drawItemsTotal()">
             <button class="del" title="Remove" onclick="keepDraft();draft.items.splice(${i},1);Confirm()"><svg class="ic"><use href="#i-x"/></svg></button>
           </div>`).join('')}
           <button class="addit" onclick="keepDraft();draft.items.push({name:'',qty:1,unit:'',price:0});Confirm();setTimeout(()=>{const r=document.querySelectorAll('.it-row input');},0)">+ Add item</button>
+          <div id="itTotal" style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px;font-size:14.5px"></div>
         </div>` : ''}
     </div>
     <div class="save-bar"><div class="row">
     ${d.editId ? `<button class="btn light big2" style="flex:1;color:var(--red)" onclick="deleteDraftEntry()">Delete</button>` : ''}
     <button class="btn big2" style="flex:1" onclick="confirmEntry()">Save entry</button></div></div>`;
+  drawItemsTotal();
 }
 
 
@@ -746,9 +760,11 @@ function confirmEntry() {
     const name = fullName({ first, last });
     const dup = S.customers.find(x => x.name.toLowerCase() === name.toLowerCase());
     if (dup) return toast(`${name} already exists. Pick them from the list, or add a last name.`);
-    c = { id: uid(), first, last, name, phone: (draft.newPhone || '').replace(/\D/g, '').slice(-10), lang: defLang() };
+    const ph = phone10(draft.newPhone), pp = phoneProblem(ph);
+    if (pp) return toast(pp);
+    c = { id: uid(), first, last, name, phone: ph, lang: defLang() };
   }
-  const amount = +$('#cTotal').value || 0;
+  const amount = r2($('#cTotal').value);
   if (!amount) return toast('Total cannot be zero');
   if (amount > LARGE_AMT && !confirm(`Save ${inr(amount)} for ${c.name}? This is a large amount.`)) return;
   if (draft.editId) {
@@ -771,7 +787,7 @@ function confirmEntry() {
   if (S.customers.includes(c) && !dupOk(c.id, draft.type, amount)) return;
   snapshot();
   if (!S.customers.includes(c)) S.customers.push(c);
-  const e = { id: uid(), cid: c.id, type: draft.type, amount, items: draft.type === 'credit' ? draft.items.filter(i => i.name && i.name !== 'Items') : [], due: draft.type === 'credit' ? (($('#cDue') && $('#cDue').value) || draft.due || addDays(7)) : null, at: todayISO(), ts: Date.now() };
+  const e = { id: uid(), cid: c.id, type: draft.type, amount, items: draft.type === 'credit' ? draft.items.filter(i => i.name && i.name !== 'Items') : [], due: draft.type === 'credit' ? (($('#cDue') && $('#cDue').value) || draft.due || addDays(7)) : null, at: (draft.type === 'payment' && $('#cAt') && $('#cAt').value) || todayISO(), ts: Date.now() };
   S.entries.push(e); track('entry_saved', { type: e.type === 'credit' ? 'udhaar' : 'payment', method: draft.src === 'manual' ? 'manual' : 'voice', has_items: e.items.length > 0 }); logChange(c.id, 'add', `Added ${entryText(e).toLowerCase()}${draft.src === 'manual' ? '' : ' by voice'}`);
   save();
   toast(draft.type === 'credit' ? `Added ${inr(amount)} to ${c.name} · ` : `${inr(amount)} received from ${c.name} · `, true);
@@ -784,7 +800,7 @@ function custRow(c) {
   const b = balance(c.id);
   return `<div class="item">
     ${av(c.name, c.id)}<div class="who" onclick="go('customer','${c.id}')">${esc(c.name)}${isOverdue(c.id) ? '<span class="pill">Overdue</span>' : b < 0 ? '<span class="pill ok">Advance</span>' : b === 0 ? '<span class="pill ok">Clear</span>' : ''}
-      <div class="muted">+91 ${esc(c.phone || '—')}</div></div>
+      <div class="muted">${c.phone ? '+91 ' + esc(fmtPhone(c.phone)) : 'No phone'}</div></div>
     <b style="margin-right:10px;color:${b > 0 ? 'var(--owe)' : 'var(--g)'}" onclick="go('customer','${c.id}')">${b < 0 ? '+' + inr(-b) : inr(b)}</b>
   </div>`;
 }
@@ -833,7 +849,7 @@ function EditCustomer() {
         <div style="flex:1"><label>Last name (optional)</label><input value="${esc(ed.last)}" oninput="ed.last=this.value"></div>
       </div>
       <div class="hint">Add a last name to tell apart customers with the same first name, like John Mathew and John Chris.</div>
-      <label>Mobile</label><input value="${esc(ed.phone)}" inputmode="numeric" placeholder="10-digit number" oninput="ed.phone=this.value">
+      <label>Mobile</label><input value="${esc(fmtPhone(ed.phone))}" inputmode="tel" placeholder="98765 43210" oninput="ed.phone=phoneInput(this)">
       <label>Reminder language</label>
       <select onchange="ed.lang=this.value">
         <option value="kn" ${ed.lang === 'kn' ? 'selected' : ''}>ಕನ್ನಡ</option>
@@ -855,10 +871,12 @@ function saveCustomer() {
   const name = fullName({ first, last });
   const dup = S.customers.find(x => x.id !== param && x.name.toLowerCase() === name.toLowerCase());
   if (dup) return toast(`${name} already exists. Add a different last name.`);
+  const ph = phone10(ed.phone), pp = phoneProblem(ph, param);
+  if (pp) return toast(pp);
   snapshot();
   let c = param && S.customers.find(x => x.id === param);
   if (!c) { c = { id: uid() }; S.customers.push(c); track('customer_added', { source: 'form' }); logChange(c.id, 'add', 'Customer added'); }
-  Object.assign(c, { first, last, name, phone: ed.phone.replace(/\D/g, ''), lang: ed.lang });
+  Object.assign(c, { first, last, name, phone: ph, lang: ed.lang });
   if (ed.upiId) c.upiId = ed.upiId; else delete c.upiId;
   ed = null; save(); toast('Saved', true); go('customer', c.id);
 }
@@ -950,7 +968,7 @@ function Customer() {
     </div>
     <div class="card" style="text-align:center">
       ${av(c.name, '', 'xl')}<div style="font-size:21px;font-weight:800;margin-top:10px;letter-spacing:-.3px">${esc(c.name)}</div>
-      <div class="muted">${c.phone ? `<a href="tel:+91${esc(c.phone)}" style="color:var(--g);text-decoration:none"><svg class="ic"><use href="#i-phone"/></svg> +91 ${esc(c.phone)}</a>` : 'No phone'}</div>
+      <div class="muted">${c.phone ? `<a href="tel:+91${esc(c.phone)}" style="color:var(--g);text-decoration:none"><svg class="ic"><use href="#i-phone"/></svg> +91 ${esc(fmtPhone(c.phone))}</a>` : 'No phone'}</div>
       <div class="big ${b <= 0 ? 'green' : ''}" style="margin-top:6px">${b < 0 ? '+' + inr(-b) : inr(b)}${b > 0 ? ' <span style="font-size:15px">due</span>' : ''}</div>
       <div class="muted">${b > 0 ? (isOverdue(c.id) ? '<svg class="ic"><use href="#i-alert"/></svg> ' + inr(overdueAmt(c.id)) + ' overdue since ' + fmtDate(lastDue(c.id)) : (lastDue(c.id) ? 'Next due ' + fmtDate(lastDue(c.id)) : 'No due date')) : b < 0 ? 'Advance paid: ' + inr(-b) + ' will be adjusted in the next udhaar' : 'All clear 🎉'}</div>
     </div>
@@ -958,7 +976,7 @@ function Customer() {
       <button class="btn red big2" onclick="newEntry('${c.id}','credit')">+ Give Udhaar</button>
       <button class="btn big2" onclick="newEntry('${c.id}','payment')"><svg class="ic"><use href="#i-check"/></svg> Got Payment</button>
     </div>
-    ${b > 0 ? `<button class="btn light" style="margin-bottom:14px" onclick="reminderSheet('${c.id}')"><svg class="ic"><use href="#i-chat"/></svg> Send reminder</button>` : ''}
+    ${b > 0 ? `<button class="btn big2 remind-btn" style="margin-bottom:14px" onclick="reminderSheet('${c.id}')"><svg class="ic"><use href="#i-chat"/></svg> Send payment reminder</button>` : ''}
     <div class="card">
       <b>Khata</b>
       <div class="tl" style="margin-top:12px">
@@ -1235,7 +1253,8 @@ function Settings() {
           .map(([k, l, v]) => `<div class="setrow" onclick="st=null;go('settings','${k}')"><span>${l}</span><span class="muted">${v} ›</span></div>`).join('')}
         <div class="setrow" onclick="shareApp()"><span><svg class="ic"><use href="#i-upload"/></svg> Share this app</span><span class="muted">WhatsApp ›</span></div>
       </div>
-      <button class="btn light" style="margin-top:6px" onclick="if(confirm('Erase everything on this phone and start again? Save a backup file first if you need it.')){localStorage.removeItem(KEY);S=seed();st=null;go('onboarding')}">Start over</button>`;
+      <button class="btn light" style="margin-top:6px;color:var(--red)" onclick="startOverTap()">Start over</button>
+      <div class="muted" style="text-align:center;font-size:12.5px;margin-top:6px">Tap 3 times to start over. A backup file is saved first.</div>`;
     return;
   }
   let body = '';
@@ -1537,6 +1556,55 @@ async function shareApp() {
   window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank');
   track('app_shared', { method: 'whatsapp_link' });
 }
+/* ---------- Indian mobile numbers: stored as 10 digits, shown as 98765 43210 ---------- */
+const phone10 = v => { let d = String(v || '').replace(/\D/g, ''); if (d.length === 12 && d.startsWith('91')) d = d.slice(2); else if (d.length === 11 && d.startsWith('0')) d = d.slice(1); return d; };
+const fmtPhone = v => { const d = phone10(v); return d.length === 10 ? d.slice(0, 5) + ' ' + d.slice(5) : d; };
+const phoneOk = d => /^[6-9]\d{9}$/.test(d);
+function phoneInput(el) { const d = phone10(el.value).slice(0, 10); el.value = d.length > 5 ? d.slice(0, 5) + ' ' + d.slice(5) : d; return d; }
+function phoneProblem(d, exceptId) {
+  if (!d) return '';
+  if (!phoneOk(d)) return 'Enter a 10-digit mobile number starting with 6, 7, 8 or 9';
+  const dup = S.customers.find(x => x.id !== exceptId && phone10(x.phone) === d);
+  return dup ? `This number is already saved for ${dup.name}` : '';
+}
+/* ---------- Voice not supported (e.g. Samsung Internet) ---------- */
+function voiceUnsupported() {
+  const ua = navigator.userAgent, android = /Android/i.test(ua);
+  track('voice_unsupported', { browser: /SamsungBrowser/i.test(ua) ? 'samsung' : /Firefox/i.test(ua) ? 'firefox' : /iPhone|iPad/i.test(ua) ? 'ios' : 'other' });
+  const chromeUrl = 'intent://' + location.host + location.pathname + '#Intent;scheme=https;package=com.android.chrome;end';
+  openSheet(`<h3><svg class="ic"><use href="#i-mic"/></svg> Voice works in Chrome</h3>
+    <p class="muted" style="margin:4px 0 14px">This browser can't listen yet. Open Udhaar Chase in Google Chrome to use voice, or type the entry.</p>
+    ${android ? `<a class="btn" style="display:flex;align-items:center;justify-content:center;text-decoration:none;margin-bottom:8px" href="${chromeUrl}" onclick="track('open_in_chrome')">Open in Chrome</a>` : ''}
+    <button class="btn light" onclick="closeSheet();newEntry()"><svg class="ic"><use href="#i-pen"/></svg> Type instead</button>`);
+}
+/* ---------- Start over: tap 3 times, confirm, auto backup ---------- */
+let soTaps = 0, soTimer = null;
+function startOverTap() {
+  soTaps++; clearTimeout(soTimer); soTimer = setTimeout(() => { soTaps = 0; }, 4000);
+  if (soTaps < 3) return toast(`Tap ${3 - soTaps} more time${3 - soTaps > 1 ? 's' : ''} to start over`);
+  soTaps = 0;
+  if (!confirm('Start over? A backup file of your khata will be saved first, then everything on this phone is erased.')) return;
+  const hasData = S.customers.length || S.entries.length;
+  if (hasData) {
+    const d = new Date(), pad = n => String(n).padStart(2, '0');
+    const stamp = `${todayISO()}_${pad(d.getHours())}-${pad(d.getMinutes())}`;
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([packKhata()], { type: 'application/json' }));
+    a.download = `udhaar-chase-before-start-over-${stamp}.json`; a.click();
+    track('backup_done', { reason: 'start_over' });
+  }
+  track('start_over');
+  setTimeout(() => { localStorage.removeItem(KEY); S = seed(); st = null; go('onboarding'); toast(hasData ? 'Backup saved. Fresh start!' : 'Fresh start!'); }, 600);
+}
+/* ---------- Items total helper on the entry page ---------- */
+function itemsTotal() { return r2((draft.items || []).reduce((a, i) => a + (+i.price || 0), 0)); }
+function drawItemsTotal() {
+  const el = $('#itTotal'); if (!el) return;
+  const t = itemsTotal(), amt = r2($('#cTotal') && $('#cTotal').value);
+  if (!t) { el.innerHTML = ''; return; }
+  el.innerHTML = `<span>Items total <b>${inr(t)}</b></span>` + (t !== amt ? `<button class="btn light small" style="width:auto" onclick="draft.total=${t};$('#cTotal').value=${t};drawItemsTotal()">Use as amount</button>` : '<span class="muted">✓ matches amount</span>');
+}
+// Open the calendar on any tap of a date box (desktop Chrome hides the icon otherwise).
+document.addEventListener('click', e => { const t = e.target; if (t && t.matches && t.matches('input[type=date]') && t.showPicker) { try { t.showPicker(); } catch (err) {} } });
 const _save = save;
 save = () => { _save(); syncNudgeData(); cloudSoon(); };
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
