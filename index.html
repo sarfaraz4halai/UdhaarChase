@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Udhaar Chase</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0f7b4a">
@@ -25,6 +25,11 @@
   .phone:has(.sum) header{padding-bottom:68px}
   .brand{display:flex;align-items:center;gap:12px;min-width:0}
   header{flex-wrap:wrap}
+  .tag-row{width:100%;margin-top:-4px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .tag-row .tagline{flex:1 1 auto;flex-basis:auto;margin-top:0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .install-pill[hidden]{display:none}
+  @media (max-width:380px){.tag-row .tagline{font-size:12px;letter-spacing:0}.install-pill{padding:5px 10px}}
+  .install-pill{background:#fff;color:var(--g);border:0;border-radius:999px;padding:5px 12px;font-weight:800;font-size:13px;flex:none;font-family:inherit;cursor:pointer;display:flex;align-items:center;gap:6px;box-shadow:0 4px 12px rgba(0,0,0,.15)}
   header h1{white-space:nowrap}
   header .brand{flex:1 1 0}
   #hdrBtns{flex:none}
@@ -135,6 +140,7 @@
   details summary{cursor:pointer}
   input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
   input[type=number]{-moz-appearance:textfield}
+  html,body{touch-action:manipulation}
   input[type=date]{cursor:pointer}
   input[type=date]::-webkit-datetime-edit{flex:1}
   input[type=date]::-webkit-calendar-picker-indicator{display:block;opacity:.8;cursor:pointer;width:22px;height:22px;margin-left:auto}
@@ -175,7 +181,7 @@
   <header>
     <div class="brand"><span class="logo"><svg class="ic"><use href="#i-book"/></svg></span><div style="min-width:0"><h1>Udhaar Chase</h1><small id="shopName"></small></div></div>
     <div class="row" id="hdrBtns" style="gap:8px"><button class="icon-btn" title="How to add entries" onclick="howTo()"><svg class="ic"><use href="#i-info"/></svg></button><button class="icon-btn" title="Add customer" onclick="ed=null;go('edit',null)"><svg class="ic"><use href="#i-user-plus"/></svg></button><button class="icon-btn" id="setBtn" title="Settings" onclick="go('settings')"><svg class="ic"><use href="#i-sliders"/></svg></button></div>
-    <div class="tagline">Check customers ✓. Cheque customers ₹</div>
+    <div class="tag-row"><div class="tagline">Check customers ✓. Cheque customers ₹</div><button class="install-pill" id="installRow" hidden onclick="installTap()">Install</button></div>
   </header>
   <main id="app"></main>
 </div>
@@ -323,7 +329,7 @@ function Home() {
       <div style="cursor:pointer" onclick="homeTab='overdue';homeQuery='';Home()"><span class="muted">Overdue ›</span><b style="color:${overdueTotal ? 'var(--red)' : 'var(--ink)'}">${inr(overdueTotal)}</b><span class="muted" style="font-size:12px">${overdue} ${overdue === 1 ? 'customer' : 'customers'}</span></div>
     </div>
     ${homeTip()}
-    ${S.customers.length ? '' : `<div class="card" style="text-align:center"><b>No customers yet</b><div class="hint">Tap <svg class="ic"><use href="#i-user-plus"/></svg> at the top to add one, or Settings → Import from phonebook.</div></div>`}
+    ${S.customers.length ? '' : `<div class="card" style="text-align:center"><b>No customers yet</b><div class="hint">Tap <svg class="ic"><use href="#i-user-plus"/></svg> at the top to add one, or Settings → Import from phonebook.</div><button class="btn light" style="margin-top:12px" onclick="openDemo()">▶ New here? Watch the 2-min demo</button></div>`}
     ${S.customers.length ? `
     <div class="sbox"><svg class="ic"><use href="#i-search"/></svg><input id="hq" placeholder="Search customer or phone" value="${esc(homeQuery)}" oninput="homeQuery=this.value;drawHomeList()" style="margin-bottom:10px"></div>
     <div class="toggle" style="margin-bottom:10px">
@@ -371,9 +377,18 @@ function deleteDraftEntry() {
   logChange(e.cid, 'delete', `Deleted ${entryText(e).toLowerCase()} of ${fmtDate(e.at)}`);
   save(); toast('Entry deleted · ', true); go('customer', e.cid);
 }
+// Demo video in a sheet (streams online; not cached offline).
+function openDemo() {
+  track('demo_opened');
+  openSheet(`<h3>How Udhaar Chase works</h3>
+    <video src="demo.mp4" controls playsinline autoplay preload="metadata" style="width:100%;max-height:68vh;border-radius:14px;background:#000;margin-top:8px"
+      onended="track('demo_finished')" onerror="this.outerHTML='<p class=muted>Connect to the internet to watch the demo.</p>'"></video>
+    <button class="btn light" style="margin-top:10px" onclick="closeSheet()">Close</button>`);
+}
 // Info dialog: the two ways to add an entry.
 function howTo() {
-  openSheet(`<h3>Two ways to add an entry</h3>
+  openSheet(`<button class="btn" style="margin-bottom:14px" onclick="openDemo()">▶ Watch how it works (2 min)</button>
+    <h3>Two ways to add an entry</h3>
     <div class="card" style="margin-top:12px;box-shadow:none">
       <b><svg class="ic"><use href="#i-mic"/></svg> Voice entry</b>
       <div class="hint" style="font-size:14px">Tap Voice entry and say the name, amount and pay-by day:</div>
@@ -1131,8 +1146,18 @@ function validUpis(upis) {
 let installEvt = null;
 const isStandalone = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
 const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; if (view === 'home') render(); });
-window.addEventListener('appinstalled', () => { installEvt = null; toast('Udhaar Chase installed 🎉'); if (view === 'home') render(); });
+// Show "Install app" only in the browser (not when opened from the installed app icon).
+function updateInstallPill() { const r = document.getElementById('installRow'); if (r) r.hidden = isStandalone() || !(installEvt || isIOS()); }
+async function installTap() {
+  track('install_tap', { ios: !installEvt && isIOS() });
+  if (installEvt) { installEvt.prompt(); const r = await installEvt.userChoice; track('install_choice', { outcome: r.outcome }); installEvt = null; updateInstallPill(); return; }
+  openSheet(`<h3><svg class="ic"><use href="#i-install"/></svg> Add to Home Screen</h3>
+    <p class="muted" style="margin:6px 0 14px">In Safari, tap the Share button, then <b>Add to Home Screen</b>. Udhaar Chase will open like an app.</p>
+    <button class="btn" onclick="closeSheet()">Got it</button>`);
+}
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; updateInstallPill(); });
+setTimeout(updateInstallPill, 300);
+window.addEventListener('appinstalled', () => { installEvt = null; updateInstallPill(); track('app_installed'); toast('Udhaar Chase installed 🎉'); });
 function installCard() { return ''; // install button removed (Sar, 2026-11-29)
   if (isStandalone() || S.settings.hideInstall) return '';
   const later = `<div class="hint" style="text-align:center;cursor:pointer" onclick="S.settings.hideInstall=true;_save();render()">Later</div>`;

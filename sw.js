@@ -1,5 +1,5 @@
 // Udhaar Chase service worker: offline shell + daily nudge notifications.
-const SHELL = 'vk-shell-v41';
+const SHELL = 'vk-shell-v45';
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(SHELL).then(c => c.addAll(['./', 'index.html', 'manifest.json', 'icon-192.png', 'icon-512.png'])).then(() => self.skipWaiting()));
 });
@@ -7,6 +7,7 @@ self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Prom
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   // Cache our own files and the Firebase SDK, so the app (and sign-in state) opens offline.
+  if (u.pathname.endsWith('.mp4')) return; // stream the demo video, never cache it
   if (e.request.method !== 'GET' || !(u.origin === location.origin || (u.hostname === 'www.gstatic.com' && u.pathname.startsWith('/firebasejs/')) || u.hostname === 'fonts.googleapis.com' || u.hostname === 'fonts.gstatic.com')) return;
   e.respondWith(fetch(e.request).then(r => { const copy = r.clone(); caches.open(SHELL).then(c => c.put(e.request, copy)); return r; })
     .catch(() => caches.match(e.request).then(r => r || caches.match('index.html'))));
