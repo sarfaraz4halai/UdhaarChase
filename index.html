@@ -346,7 +346,7 @@ function drawHomeList() {
   $('#homeList').innerHTML = list.map(c => { const b = balance(c.id), od = isOverdue(c.id); return `
     <div class="item" onclick="go('customer','${c.id}')">
       ${av(c.name)}<div class="who">${esc(c.name)}${od ? '<span class="pill">Overdue</span>' : b < 0 ? '<span class="pill ok">Advance</span>' : ''}
-        <div class="muted">${b > 0 && lastDue(c.id) ? 'Due ' + fmtDate(lastDue(c.id)) : c.phone ? '+91 ' + esc(c.phone) : ''}</div></div>
+        <div class="muted">${b > 0 && lastDue(c.id) ? 'Due ' + fmtDate(lastDue(c.id)) : c.phone ? '+91 ' + esc(fmtPhone(c.phone)) : ''}</div></div>
       <b style="color:${b > 0 ? 'var(--owe)' : 'var(--g)'}">${b < 0 ? '+' + inr(-b) : b === 0 ? '<svg class="ic"><use href="#i-check"/></svg>' : inr(b)}</b>
     </div>`; }).join('') || `<div class="muted" style="padding:12px 0">${empty}</div>`;
 }
@@ -698,7 +698,7 @@ function Confirm() {
   const picked = d.cid && S.customers.find(c => c.id === d.cid);
   const custHtml = picked ? `
       <div class="row" style="justify-content:space-between">
-        <div><b style="font-size:17px">${esc(picked.name)}</b><div class="muted">${picked.phone ? '+91 ' + esc(picked.phone) : 'No phone'}</div></div>
+        <div><b style="font-size:17px">${esc(picked.name)}</b><div class="muted">${picked.phone ? '+91 ' + esc(fmtPhone(picked.phone)) : 'No phone'}</div></div>
         <button class="btn light small" onclick="keepDraft();draft.cid=null;draft.addNew=false;draft.newFirst='';Confirm();setTimeout(()=>{const i=$('#neName');if(i&&i.focus)i.focus()},30)">Change</button>
       </div>` : `
       ${d.matches.length ? `
@@ -743,9 +743,9 @@ function Confirm() {
           <div id="itTotal" style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px;font-size:14.5px"></div>
         </div>` : ''}
     </div>
-    <div class="save-bar"><div class="row">
-    ${d.editId ? `<button class="btn light big2" style="flex:1;color:var(--red)" onclick="deleteDraftEntry()">Delete</button>` : ''}
-    <button class="btn big2" style="flex:1" onclick="confirmEntry()">Save entry</button></div></div>`;
+    <div class="bottombar">
+    ${d.editId ? `<button class="btn light big2" style="flex:1;color:var(--red)" onclick="deleteDraftEntry()"><svg class="ic"><use href="#i-trash"/></svg> Delete</button>` : ''}
+    <button class="btn big2" style="flex:1" onclick="confirmEntry()"><svg class="ic"><use href="#i-check"/></svg> Save entry</button></div>`;
   drawItemsTotal();
 }
 
@@ -826,7 +826,7 @@ function drawCustList() {
     const b = balance(c.id);
     return `<div class="item" style="cursor:default">
       ${av(c.name, c.id)}<div class="who" style="cursor:pointer" onclick="go('customer','${c.id}')">${esc(c.name)}
-        <div class="muted">${c.phone ? '+91 ' + esc(c.phone) : 'No phone'} · <span style="color:${b > 0 ? 'var(--red)' : 'var(--g)'}">${b > 0 ? inr(b) + ' due' : b < 0 ? inr(-b) + ' advance' : 'Clear'}</span></div></div>
+        <div class="muted">${c.phone ? '+91 ' + esc(fmtPhone(c.phone)) : 'No phone'} · <span style="color:${b > 0 ? 'var(--red)' : 'var(--g)'}">${b > 0 ? inr(b) + ' due' : b < 0 ? inr(-b) + ' advance' : 'Clear'}</span></div></div>
       <button class="pb-btn" style="width:40px;height:40px;flex:none;font-size:15px;margin-left:6px" title="Edit" onclick="ed=null;go('edit','${c.id}')"><svg class="ic"><use href="#i-pen"/></svg></button>
       <button class="pb-btn" style="width:40px;height:40px;flex:none;font-size:15px;margin-left:6px;background:var(--red2)" title="Delete" onclick="deleteCustomer('${c.id}')"><svg class="ic"><use href="#i-trash"/></svg></button>
     </div>`;
