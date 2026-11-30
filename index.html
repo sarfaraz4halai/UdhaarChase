@@ -128,7 +128,9 @@
   .setrow{display:flex;justify-content:space-between;align-items:center;padding:17px 4px;border-bottom:1px solid var(--line);cursor:pointer;font-size:16px;font-weight:700;color:var(--ink);letter-spacing:-.1px}
   .setrow .muted{font-weight:600}
   .setrow:last-child{border-bottom:0}
-  .remind-btn{background:#1f5fbf;color:#fff;box-shadow:0 6px 16px rgba(31,95,191,.28)}
+  .remind-link{background:var(--g2);border:1.5px solid var(--g);color:var(--g);font-weight:800;font-size:14.5px;cursor:pointer;font-family:inherit;padding:8px 14px;border-radius:999px;display:flex;align-items:center;gap:6px}
+  .cust-card{padding:14px 16px}
+  .cust-bal{margin-top:12px;padding-top:10px;border-top:1px solid var(--line);display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
   .back{background:none;border:0;color:var(--g);font-size:15px;font-weight:700;cursor:pointer;margin-bottom:12px;font-family:inherit;padding:6px 0}
   details summary{cursor:pointer}
   input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
@@ -725,7 +727,7 @@ function Confirm() {
       </div>
       <label>Amount</label>
       <div class="money ${(d.unsure || []).includes('total') && d.src !== 'manual' ? 'warn' : ''}"><span>₹</span><input type="number" inputmode="decimal" id="cTotal" value="${d.total || ''}" placeholder="0" oninput="draft.total=+this.value;drawItemsTotal()"></div>
-      ${d.editId || d.type === 'payment' ? `<label>${d.type === 'payment' ? 'Payment received on' : 'Entry date'}</label><input type="date" id="cAt" max="${todayISO()}" value="${d.at || todayISO()}" onchange="draft.at=this.value">` : ''}
+      <label>${d.type === 'payment' ? 'Payment received on' : 'Udhaar given on'}</label><input type="date" id="cAt" max="${todayISO()}" value="${d.at || todayISO()}" onchange="draft.at=this.value">
       ${d.type === 'credit' ? `
         <label>Pay by date</label><input type="date" id="cDue" value="${d.due || addDays(7)}" onchange="draft.due=this.value">
         <label>Items <span class="muted" style="font-weight:400">(optional)</span></label>
@@ -787,7 +789,7 @@ function confirmEntry() {
   if (S.customers.includes(c) && !dupOk(c.id, draft.type, amount)) return;
   snapshot();
   if (!S.customers.includes(c)) S.customers.push(c);
-  const e = { id: uid(), cid: c.id, type: draft.type, amount, items: draft.type === 'credit' ? draft.items.filter(i => i.name && i.name !== 'Items') : [], due: draft.type === 'credit' ? (($('#cDue') && $('#cDue').value) || draft.due || addDays(7)) : null, at: (draft.type === 'payment' && $('#cAt') && $('#cAt').value) || todayISO(), ts: Date.now() };
+  const e = { id: uid(), cid: c.id, type: draft.type, amount, items: draft.type === 'credit' ? draft.items.filter(i => i.name && i.name !== 'Items') : [], due: draft.type === 'credit' ? (($('#cDue') && $('#cDue').value) || draft.due || addDays(7)) : null, at: ($('#cAt') && $('#cAt').value) || todayISO(), ts: Date.now() };
   S.entries.push(e); track('entry_saved', { type: e.type === 'credit' ? 'udhaar' : 'payment', method: draft.src === 'manual' ? 'manual' : 'voice', has_items: e.items.length > 0 }); logChange(c.id, 'add', `Added ${entryText(e).toLowerCase()}${draft.src === 'manual' ? '' : ' by voice'}`);
   save();
   toast(draft.type === 'credit' ? `Added ${inr(amount)} to ${c.name} · ` : `${inr(amount)} received from ${c.name} · `, true);
@@ -862,8 +864,10 @@ function EditCustomer() {
         ${upis.map(u => `<option value="${u.id}" ${ed.upiId === u.id ? 'selected' : ''}>${esc(u.label)} · ${esc(u.vpa)}</option>`).join('')}
       </select>` : ''}
     </div>
-    <button class="btn" onclick="saveCustomer()">Save</button>
-    ${c ? `<button class="btn light" style="margin-top:10px;color:var(--owe)" onclick="deleteCustomer('${c.id}')">Delete customer</button>` : ''}`;
+    <div class="bottombar">
+      ${c ? `<button class="btn light big2" style="flex:1;color:var(--owe)" onclick="deleteCustomer('${c.id}')"><svg class="ic"><use href="#i-trash"/></svg> Delete</button>` : ''}
+      <button class="btn big2" style="flex:1" onclick="saveCustomer()"><svg class="ic"><use href="#i-check"/></svg> Save</button>
+    </div>`;
 }
 function saveCustomer() {
   const first = cap(ed.first.trim()), last = ed.last.trim().split(/\s+/).filter(Boolean).map(cap).join(' ');
@@ -962,21 +966,28 @@ function Customer() {
   const b = balance(c.id);
   const entries = S.entries.filter(e => e.cid === c.id).sort((a, z) => (z.at.localeCompare(a.at)) || ((z.ts || 0) - (a.ts || 0)));
   $('#app').innerHTML = `
-    <div class="row" style="justify-content:space-between">
-      <button class="back" onclick="go('home')"><svg class="ic"><use href="#i-back"/></svg> Home</button>
-      <button class="btn light small" style="margin-bottom:10px" onclick="ed=null;go('edit','${c.id}')"><svg class="ic"><use href="#i-pen"/></svg> Edit</button>
+    <div class="row" style="justify-content:space-between;margin-bottom:10px">
+      <button class="back" style="margin-bottom:0" onclick="go('home')"><svg class="ic"><use href="#i-back"/></svg> Home</button>
+      ${b > 0 ? `<button class="remind-link" onclick="reminderSheet('${c.id}')"><svg class="ic"><use href="#i-chat"/></svg> Send reminder</button>` : ''}
     </div>
-    <div class="card" style="text-align:center">
-      ${av(c.name, '', 'xl')}<div style="font-size:21px;font-weight:800;margin-top:10px;letter-spacing:-.3px">${esc(c.name)}</div>
-      <div class="muted">${c.phone ? `<a href="tel:+91${esc(c.phone)}" style="color:var(--g);text-decoration:none"><svg class="ic"><use href="#i-phone"/></svg> +91 ${esc(fmtPhone(c.phone))}</a>` : 'No phone'}</div>
-      <div class="big ${b <= 0 ? 'green' : ''}" style="margin-top:6px">${b < 0 ? '+' + inr(-b) : inr(b)}${b > 0 ? ' <span style="font-size:15px">due</span>' : ''}</div>
-      <div class="muted">${b > 0 ? (isOverdue(c.id) ? '<svg class="ic"><use href="#i-alert"/></svg> ' + inr(overdueAmt(c.id)) + ' overdue since ' + fmtDate(lastDue(c.id)) : (lastDue(c.id) ? 'Next due ' + fmtDate(lastDue(c.id)) : 'No due date')) : b < 0 ? 'Advance paid: ' + inr(-b) + ' will be adjusted in the next udhaar' : 'All clear 🎉'}</div>
+    <div class="card cust-card">
+      <div class="row" style="align-items:center;gap:12px">
+        ${av(c.name, c.id)}
+        <div style="flex:1;min-width:0">
+          <div style="font-size:18px;font-weight:800;letter-spacing:-.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c.name)}</div>
+          <div class="muted" style="font-size:13.5px">${c.phone ? `<a href="tel:+91${esc(c.phone)}" style="color:var(--g);text-decoration:none"><svg class="ic"><use href="#i-phone"/></svg> +91 ${esc(fmtPhone(c.phone))}</a>` : 'No phone'}</div>
+        </div>
+        <button class="pb-btn" title="Edit customer" style="width:40px;height:40px;flex:none" onclick="ed=null;go('edit','${c.id}')"><svg class="ic"><use href="#i-pen"/></svg></button>
+      </div>
+      <div class="cust-bal">
+        <div class="big ${b <= 0 ? 'green' : ''}" style="font-size:30px">${b < 0 ? '+' + inr(-b) : inr(b)}${b > 0 ? ' <span style="font-size:14px">due</span>' : ''}</div>
+        <div class="muted" style="font-size:13px">${b > 0 ? (isOverdue(c.id) ? '<svg class="ic"><use href="#i-alert"/></svg> ' + inr(overdueAmt(c.id)) + ' overdue since ' + fmtDate(lastDue(c.id)) : (lastDue(c.id) ? 'Next due ' + fmtDate(lastDue(c.id)) : 'No due date')) : b < 0 ? 'Advance paid: ' + inr(-b) + ' will be adjusted in the next udhaar' : 'All clear 🎉'}</div>
+      </div>
     </div>
-    <div class="row" style="margin-bottom:10px">
-      <button class="btn red big2" onclick="newEntry('${c.id}','credit')">+ Give Udhaar</button>
-      <button class="btn big2" onclick="newEntry('${c.id}','payment')"><svg class="ic"><use href="#i-check"/></svg> Got Payment</button>
+    <div class="bottombar">
+      <button class="btn red big2" style="flex:1" onclick="newEntry('${c.id}','credit')">+ Give Udhaar</button>
+      <button class="btn big2" style="flex:1" onclick="newEntry('${c.id}','payment')"><svg class="ic"><use href="#i-check"/></svg> Got Payment</button>
     </div>
-    ${b > 0 ? `<button class="btn big2 remind-btn" style="margin-bottom:14px" onclick="reminderSheet('${c.id}')"><svg class="ic"><use href="#i-chat"/></svg> Send payment reminder</button>` : ''}
     <div class="card">
       <b>Khata</b>
       <div class="tl" style="margin-top:12px">
