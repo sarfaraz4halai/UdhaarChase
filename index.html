@@ -1291,7 +1291,7 @@ function Onboarding() {
       <label>Shop name</label><input value="${esc(ob.shop)}" placeholder="e.g. Sharma Kirana Store" oninput="ob.shop=this.value">
       <label>Your name (optional)</label><input value="${esc(ob.owner)}" placeholder="e.g. Ravi" oninput="ob.owner=this.value">
     </div>
-    <div class="hint" style="text-align:center;font-size:14px;margin:4px 6px 10px">🔔 Next, tap <b>Allow</b> so we can remind you every morning at 10: <b>kiska paisa aapko nikalna hai</b>. Turn it off anytime in Settings.</div>
+    ${'Notification' in window && Notification.permission === 'default' ? `<div class="hint" style="text-align:center;font-size:14px;margin:4px 6px 10px">🔔 When Chrome asks <b>“Show notifications?”</b>, tap <b>Allow</b>. We'll remind you every morning at 10: <b>kiska paisa aapko nikalna hai</b>. Turn it off anytime in Settings.</div>` : ''}
     <button class="btn" onclick="obNext()">Start my khata</button>`;
 }
 function obNext() {
