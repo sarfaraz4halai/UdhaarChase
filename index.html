@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <meta name="description" content="Voice-first udhaar khata for kirana shops. Record credit, see who owes, send a reminder with a UPI link. Free, no login.">
-<meta property="og:title" content="Udhaar Chase · Udhaar tumhara, Chase hamara!">
+<meta property="og:title" content="Udhaar Chase · Check customers ✓. Cheque customers ₹">
 <meta property="og:description" content="Keep your udhaar khata and send payment reminders, just by speaking. Free, no login.">
 <meta property="og:image" content="https://udhaarchase.vercel.app/icon-512.png">
 <meta property="og:url" content="https://udhaarchase.vercel.app/">
@@ -1578,7 +1578,7 @@ async function disablePush() {
 /* ---------- Share the app with other shopkeepers ---------- */
 function shareText() {
   const url = location.origin + '/';
-  return { url, text: `I use Udhaar Chase to keep my udhaar khata and send payment reminders, just by speaking. Free, no login needed.\nUdhaar tumhara, Chase hamara!\n${url}` };
+  return { url, text: `I use Udhaar Chase to keep my udhaar khata and send payment reminders, just by speaking. Free, no login needed.\nCheck customers ✓. Cheque customers ₹\n${url}` };
 }
 async function shareApp() {
   const { url, text } = shareText();
