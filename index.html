@@ -1075,8 +1075,8 @@ function addFirstUpi(cid) {
 function sendSMS(cid) {
   const c = S.customers.find(x => x.id === cid);
   if (!c.phone) return toast('Add a phone number with Edit first');
+  location.href = `sms:+91${c.phone}?body=${encodeURIComponent($('#msg').value)}`; // open SMS first, analytics after
   track('reminder_sent', { channel: 'sms', tone, lang: c.lang || 'en' }, true);
-  location.href = `sms:+91${c.phone}?body=${encodeURIComponent($('#msg').value)}`;
 }
 async function aiReminder(cid) {
   if (!S.settings.key) { toast('Add your Gemini key in Settings first'); return go('settings'); }
@@ -1104,9 +1104,9 @@ Tone: ${tone === 'firm' ? 'polite but firm, ask to pay today' : 'warm and friend
 function sendWA(cid) {
   const c = S.customers.find(x => x.id === cid);
   if (!c.phone) return toast('Add a phone number with Edit first');
-  track('reminder_sent', { channel: 'whatsapp', tone, lang: c.lang || 'en' }, true);
   const phone = c.phone.length === 10 ? '91' + c.phone : c.phone;
-  window.open(`https://wa.me/${phone}?text=${encodeURIComponent($('#msg').value)}`, '_blank');
+  window.open(`https://wa.me/${phone}?text=${encodeURIComponent($('#msg').value)}`, '_blank'); // open WhatsApp first, analytics after
+  track('reminder_sent', { channel: 'whatsapp', tone, lang: c.lang || 'en' }, true);
 }
 function recordPay(cid) {
   const amt = +$('#payAmt').value;
