@@ -379,6 +379,20 @@ function deleteDraftEntry() {
   logChange(e.cid, 'delete', `Deleted ${entryText(e).toLowerCase()} of ${fmtDate(e.at)}`);
   save(); toast('Entry deleted · ', true); go('customer', e.cid);
 }
+// Explains the daily reminder before the browser's Allow popup (shown once, after onboarding).
+function nudgeIntro() {
+  track('nudge_intro_shown');
+  openSheet(`<h3>🔔 Daily reminder to chase udhaar</h3>
+    <div class="hint" style="font-size:15px;margin-top:6px">Busy shop, busy day. Every morning at 10 we'll remind you <b>kiska paisa aapko nikalna hai</b>, so no udhaar gets forgotten.</div>
+    <div class="hint" style="font-size:14px;margin-top:8px">Next, tap <b>Allow</b> on the popup. You can turn this off anytime in Settings.</div>
+    <button class="btn" style="margin-top:14px" onclick="nudgeIntroYes()">Turn on reminders</button>
+    <button class="btn light" style="margin-top:8px" onclick="nudgeIntroNo()">Not now</button>`);
+}
+function nudgeIntroYes() {
+  closeSheet();
+  askNotify().then(ok => { if (!ok) { S.settings.nudge = false; save(); } track('nudge_intro_choice', { allowed: !!ok }); }).catch(() => {});
+}
+function nudgeIntroNo() { closeSheet(); S.settings.nudge = false; save(); track('nudge_intro_choice', { allowed: false, skipped: true }); }
 // Demo video in a sheet (streams online; not cached offline).
 function openDemo() {
   track('demo_opened');
@@ -1268,7 +1282,13 @@ function Onboarding() {
 function obNext() {
   if (!ob.shop.trim()) return toast('Please add your shop name');
   Object.assign(S.settings, { owner: ob.owner.trim(), shop: ob.shop.trim(), lang: ob.lang, upis: S.settings.upis || [], defaultUpi: S.settings.defaultUpi || null });
-  S.onboarded = true; ob = null; save(); track('onboarding_done');
+  S.onboarded = true; ob = null;
+  // Daily reminder on by default. The browser still needs one Allow tap, so ask now, on this button tap.
+  S.settings.nudge = true; S.settings.nudgeTime = S.settings.nudgeTime || '10:00';
+  save(); track('onboarding_done');
+  if ('Notification' in window && Notification.permission === 'granted') { askNotify().catch(() => {}); }
+  else if ('Notification' in window && Notification.permission !== 'denied') { setTimeout(nudgeIntro, 400); }
+  else { S.settings.nudge = false; save(); }
   toast(S.settings.owner ? `Welcome, ${S.settings.owner}!` : 'Welcome!');
   if (cloudUser) cloudPush();
   go('home');
