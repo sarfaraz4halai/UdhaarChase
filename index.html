@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <meta name="description" content="Voice-first udhaar khata for kirana shops. Record credit, see who owes, send a reminder with a UPI link. Free, no login.">
-<meta property="og:title" content="Udhaar Chase · Check customers ✓. Cheque customers ₹">
+<meta property="og:title" content="Udhaar Chase · Udhaar tumhara, Chase hamara!">
 <meta property="og:description" content="Keep your udhaar khata and send payment reminders, just by speaking. Free, no login.">
 <meta property="og:image" content="https://udhaarchase.vercel.app/icon-512.png">
 <meta property="og:url" content="https://udhaarchase.vercel.app/">
@@ -181,7 +181,7 @@
   <header>
     <div class="brand"><span class="logo"><svg class="ic"><use href="#i-book"/></svg></span><div style="min-width:0"><h1>Udhaar Chase</h1><small id="shopName"></small></div></div>
     <div class="row" id="hdrBtns" style="gap:8px"><button class="icon-btn" title="How to add entries" onclick="howTo()"><svg class="ic"><use href="#i-info"/></svg></button><button class="icon-btn" title="Add customer" onclick="ed=null;go('edit',null)"><svg class="ic"><use href="#i-user-plus"/></svg></button><button class="icon-btn" id="setBtn" title="Settings" onclick="go('settings')"><svg class="ic"><use href="#i-sliders"/></svg></button></div>
-    <div class="tag-row"><div class="tagline">Check customers ✓. Cheque customers ₹</div><button class="install-pill" id="installRow" hidden onclick="installTap()">Install</button></div>
+    <div class="tag-row"><div class="tagline">Udhaar tumhara, Chase hamara!</div><button class="install-pill" id="installRow" hidden onclick="installTap()">Install</button></div>
   </header>
   <main id="app"></main>
 </div>
@@ -205,6 +205,8 @@ function seed() {
   };
 }
 function track(name, props) { try { if (window.posthog && window.posthog.capture) window.posthog.capture(name, props || {}); } catch (err) {} }
+// Same as track, but sends at once instead of waiting for PostHog's batch (for key events).
+function trackNow(name, props) { try { if (window.posthog && window.posthog.capture) window.posthog.capture(name, props || {}, { send_instantly: true }); } catch (err) {} }
 window.addEventListener('error', ev => track('app_error', { message: String(ev.message || '').slice(0, 100) }));
 let S = JSON.parse(localStorage.getItem(KEY) || 'null') || seed();
 if (S.settings && S.settings.key) delete S.settings.key; // AI key option removed: no data goes to Gemini
@@ -805,7 +807,7 @@ function confirmEntry() {
   snapshot();
   if (!S.customers.includes(c)) S.customers.push(c);
   const e = { id: uid(), cid: c.id, type: draft.type, amount, items: draft.type === 'credit' ? draft.items.filter(i => i.name && i.name !== 'Items') : [], due: draft.type === 'credit' ? (($('#cDue') && $('#cDue').value) || draft.due || addDays(7)) : null, at: ($('#cAt') && $('#cAt').value) || todayISO(), ts: Date.now() };
-  S.entries.push(e); track('entry_saved', { type: e.type === 'credit' ? 'udhaar' : 'payment', method: draft.src === 'manual' ? 'manual' : 'voice', has_items: e.items.length > 0 }); logChange(c.id, 'add', `Added ${entryText(e).toLowerCase()}${draft.src === 'manual' ? '' : ' by voice'}`);
+  S.entries.push(e); trackNow('entry_saved', { type: e.type === 'credit' ? 'udhaar' : 'payment', method: draft.src === 'manual' ? 'manual' : 'voice', has_items: e.items.length > 0 }); logChange(c.id, 'add', `Added ${entryText(e).toLowerCase()}${draft.src === 'manual' ? '' : ' by voice'}`);
   save();
   toast(draft.type === 'credit' ? `Added ${inr(amount)} to ${c.name} · ` : `${inr(amount)} received from ${c.name} · `, true);
   if (draft.back) go('customer', draft.back); else go('home');
@@ -1020,7 +1022,7 @@ function Customer() {
 }
 /* Reminder lives in a sheet, so the ledger stays clean. UPI is asked for here, the first time it's needed. */
 function reminderSheet(cid, keepUpi) {
-  if (!keepUpi) track('reminder_opened');
+  if (!keepUpi) trackNow('reminder_opened');
   if (!keepUpi) sheetUpi = null;
   const c = S.customers.find(x => x.id === cid), u = (sheetUpi && sheetUpi.cid === cid) ? sheetUpi : upiFor(c), upis = S.settings.upis || [];
   openSheet(`<h3><svg class="ic"><use href="#i-chat"/></svg> Reminder to ${esc(c.name)}</h3>
@@ -1075,7 +1077,7 @@ function addFirstUpi(cid) {
 function sendSMS(cid) {
   const c = S.customers.find(x => x.id === cid);
   if (!c.phone) return toast('Add a phone number with Edit first');
-  track('reminder_sent', { channel: 'sms', tone, lang: c.lang || 'en' });
+  setTimeout(() => trackNow('reminder_sent', { channel: 'sms', tone, lang: c.lang || 'en' }), 0);
   location.href = `sms:+91${c.phone}?body=${encodeURIComponent($('#msg').value)}`;
 }
 async function aiReminder(cid) {
@@ -1104,9 +1106,12 @@ Tone: ${tone === 'firm' ? 'polite but firm, ask to pay today' : 'warm and friend
 function sendWA(cid) {
   const c = S.customers.find(x => x.id === cid);
   if (!c.phone) return toast('Add a phone number with Edit first');
-  track('reminder_sent', { channel: 'whatsapp', tone, lang: c.lang || 'en' });
   const phone = c.phone.length === 10 ? '91' + c.phone : c.phone;
-  window.open(`https://wa.me/${phone}?text=${encodeURIComponent($('#msg').value)}`, '_blank');
+  const waUrl = `https://wa.me/${phone}?text=${encodeURIComponent($('#msg').value)}`;
+  // Analytics runs on its own, in parallel: it never waits for, or holds up, opening WhatsApp.
+  setTimeout(() => trackNow('reminder_sent', { channel: 'whatsapp', tone, lang: c.lang || 'en' }), 0);
+  const win = window.open(waUrl, '_blank');
+  if (!win) location.href = waUrl; // popup blocked: open WhatsApp in this tab instead
 }
 function recordPay(cid) {
   const amt = +$('#payAmt').value;
@@ -1578,7 +1583,7 @@ async function disablePush() {
 /* ---------- Share the app with other shopkeepers ---------- */
 function shareText() {
   const url = location.origin + '/';
-  return { url, text: `I use Udhaar Chase to keep my udhaar khata and send payment reminders, just by speaking. Free, no login needed.\nCheck customers ✓. Cheque customers ₹\n${url}` };
+  return { url, text: `I use Udhaar Chase to keep my udhaar khata and send payment reminders, just by speaking. Free, no login needed.\nUdhaar tumhara, Chase hamara!\n${url}` };
 }
 async function shareApp() {
   const { url, text } = shareText();
