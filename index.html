@@ -389,8 +389,22 @@ function nudgeIntro() {
     <button class="btn light" style="margin-top:8px" onclick="nudgeIntroNo()">Not now</button>`);
 }
 function nudgeIntroYes() {
-  closeSheet();
-  askNotify().then(ok => { if (!ok) { S.settings.nudge = false; save(); } track('nudge_intro_choice', { allowed: !!ok }); }).catch(() => {});
+  if (!('Notification' in window)) { closeSheet(); return; }
+  const p = Notification.permission === 'default' ? Notification.requestPermission() : Promise.resolve(Notification.permission);
+  p.then(r => {
+    track('nudge_intro_choice', { allowed: r === 'granted' });
+    if (r === 'granted') { closeSheet(); askNotify().catch(() => {}); toast('Daily reminder is on 🔔'); }
+    else { S.settings.nudge = false; save(); nudgeBlocked(); }
+  }).catch(() => { closeSheet(); });
+}
+// Shown when notifications are blocked: says how to unblock them.
+function nudgeBlocked() {
+  track('nudge_blocked_shown');
+  openSheet(`<h3>🔕 Reminders are blocked</h3>
+    <div class="hint" style="font-size:15px;margin-top:6px">This browser is not allowing notifications for Udhaar Chase.</div>
+    <div class="hint" style="font-size:14px;margin-top:8px">To turn them on: tap the <b>🔒 icon</b> next to the website address → <b>Notifications</b> → <b>Allow</b>, then turn on Daily reminder in Settings.</div>
+    <div class="hint" style="font-size:13px;margin-top:8px">Note: Incognito / private windows can't show notifications.</div>
+    <button class="btn" style="margin-top:14px" onclick="closeSheet()">Got it</button>`);
 }
 function nudgeIntroNo() { closeSheet(); S.settings.nudge = false; save(); track('nudge_intro_choice', { allowed: false, skipped: true }); }
 // Demo video in a sheet (streams online; not cached offline).
@@ -1277,6 +1291,7 @@ function Onboarding() {
       <label>Shop name</label><input value="${esc(ob.shop)}" placeholder="e.g. Sharma Kirana Store" oninput="ob.shop=this.value">
       <label>Your name (optional)</label><input value="${esc(ob.owner)}" placeholder="e.g. Ravi" oninput="ob.owner=this.value">
     </div>
+    <div class="hint" style="text-align:center;font-size:14px;margin:4px 6px 10px">🔔 Next, tap <b>Allow</b> so we can remind you every morning at 10: <b>kiska paisa aapko nikalna hai</b>. Turn it off anytime in Settings.</div>
     <button class="btn" onclick="obNext()">Start my khata</button>`;
 }
 function obNext() {
@@ -1286,8 +1301,15 @@ function obNext() {
   // Daily reminder on by default. The browser still needs one Allow tap, so ask now, on this button tap.
   S.settings.nudge = true; S.settings.nudgeTime = S.settings.nudgeTime || '10:00';
   save(); track('onboarding_done');
-  if ('Notification' in window && Notification.permission === 'granted') { askNotify().catch(() => {}); }
-  else if ('Notification' in window && Notification.permission !== 'denied') { setTimeout(nudgeIntro, 400); }
+  // System Allow popup opens straight from the Start my khata tap (the line above the button explains why).
+  if ('Notification' in window && Notification.permission === 'default') {
+    track('nudge_prompt_shown');
+    Notification.requestPermission().then(r => {
+      track('nudge_intro_choice', { allowed: r === 'granted' });
+      if (r === 'granted') { askNotify().catch(() => {}); toast('Daily reminder is on 🔔'); }
+      else { S.settings.nudge = false; save(); }
+    }).catch(() => { S.settings.nudge = false; save(); });
+  } else if ('Notification' in window && Notification.permission === 'granted') { askNotify().catch(() => {}); setTimeout(() => toast('Daily reminder is on 🔔'), 1800); }
   else { S.settings.nudge = false; save(); }
   toast(S.settings.owner ? `Welcome, ${S.settings.owner}!` : 'Welcome!');
   if (cloudUser) cloudPush();
