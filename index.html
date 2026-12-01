@@ -1077,7 +1077,7 @@ function addFirstUpi(cid) {
 function sendSMS(cid) {
   const c = S.customers.find(x => x.id === cid);
   if (!c.phone) return toast('Add a phone number with Edit first');
-  track('reminder_sent', { channel: 'sms', tone, lang: c.lang || 'en' });
+  setTimeout(() => trackNow('reminder_sent', { channel: 'sms', tone, lang: c.lang || 'en' }), 0);
   location.href = `sms:+91${c.phone}?body=${encodeURIComponent($('#msg').value)}`;
 }
 async function aiReminder(cid) {
@@ -1106,9 +1106,12 @@ Tone: ${tone === 'firm' ? 'polite but firm, ask to pay today' : 'warm and friend
 function sendWA(cid) {
   const c = S.customers.find(x => x.id === cid);
   if (!c.phone) return toast('Add a phone number with Edit first');
-  track('reminder_sent', { channel: 'whatsapp', tone, lang: c.lang || 'en' });
   const phone = c.phone.length === 10 ? '91' + c.phone : c.phone;
-  window.open(`https://wa.me/${phone}?text=${encodeURIComponent($('#msg').value)}`, '_blank');
+  const waUrl = `https://wa.me/${phone}?text=${encodeURIComponent($('#msg').value)}`;
+  // Analytics runs on its own, in parallel: it never waits for, or holds up, opening WhatsApp.
+  setTimeout(() => trackNow('reminder_sent', { channel: 'whatsapp', tone, lang: c.lang || 'en' }), 0);
+  const win = window.open(waUrl, '_blank');
+  if (!win) location.href = waUrl; // popup blocked: open WhatsApp in this tab instead
 }
 function recordPay(cid) {
   const amt = +$('#payAmt').value;
