@@ -402,7 +402,7 @@ function nudgeBlocked() {
   track('nudge_blocked_shown');
   openSheet(`<h3>🔕 Reminders are blocked</h3>
     <div class="hint" style="font-size:15px;margin-top:6px">This browser is not allowing notifications for Udhaar Chase.</div>
-    <div class="hint" style="font-size:14px;margin-top:8px">To turn them on: tap the <b>🔒 icon</b> next to the website address → <b>Notifications</b> → <b>Allow</b>, then turn on Daily reminder in Settings.</div>
+    <div class="hint" style="font-size:14px;margin-top:8px">To turn them on: tap the <b>icon left of the website address</b> (🔒 or ⚙︎) → <b>Notifications</b> → <b>Allow</b>, or look for a <b>🔕 bell</b> at the right of the address bar and tap Allow. Then reload and tick Daily reminder again.</div>
     <div class="hint" style="font-size:13px;margin-top:8px">Note: Incognito / private windows can't show notifications.</div>
     <button class="btn" style="margin-top:14px" onclick="closeSheet()">Got it</button>`);
 }
@@ -1562,7 +1562,7 @@ function notifyHint() {
 async function askNotify() {
   if (!('Notification' in window)) { toast('Notifications not supported here'); return false; }
   const p = Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission;
-  if (p !== 'granted') { toast('Please allow notifications'); return false; }
+  if (p !== 'granted') { const cb = $('#sNudge'); if (cb) cb.checked = false; nudgeBlocked(); return false; }
   await setupBackgroundNudge(); enablePush();
   return true;
 }
