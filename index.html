@@ -205,8 +205,6 @@ function seed() {
   };
 }
 function track(name, props) { try { if (window.posthog && window.posthog.capture) window.posthog.capture(name, props || {}); } catch (err) {} }
-// Same as track, but sends at once instead of waiting for PostHog's batch (for key events).
-function trackNow(name, props) { try { if (window.posthog && window.posthog.capture) window.posthog.capture(name, props || {}, { send_instantly: true }); } catch (err) {} }
 window.addEventListener('error', ev => track('app_error', { message: String(ev.message || '').slice(0, 100) }));
 let S = JSON.parse(localStorage.getItem(KEY) || 'null') || seed();
 if (S.settings && S.settings.key) delete S.settings.key; // AI key option removed: no data goes to Gemini
@@ -807,7 +805,7 @@ function confirmEntry() {
   snapshot();
   if (!S.customers.includes(c)) S.customers.push(c);
   const e = { id: uid(), cid: c.id, type: draft.type, amount, items: draft.type === 'credit' ? draft.items.filter(i => i.name && i.name !== 'Items') : [], due: draft.type === 'credit' ? (($('#cDue') && $('#cDue').value) || draft.due || addDays(7)) : null, at: ($('#cAt') && $('#cAt').value) || todayISO(), ts: Date.now() };
-  S.entries.push(e); trackNow('entry_saved', { type: e.type === 'credit' ? 'udhaar' : 'payment', method: draft.src === 'manual' ? 'manual' : 'voice', has_items: e.items.length > 0 }); logChange(c.id, 'add', `Added ${entryText(e).toLowerCase()}${draft.src === 'manual' ? '' : ' by voice'}`);
+  S.entries.push(e); track('entry_saved', { type: e.type === 'credit' ? 'udhaar' : 'payment', method: draft.src === 'manual' ? 'manual' : 'voice', has_items: e.items.length > 0 }); logChange(c.id, 'add', `Added ${entryText(e).toLowerCase()}${draft.src === 'manual' ? '' : ' by voice'}`);
   save();
   toast(draft.type === 'credit' ? `Added ${inr(amount)} to ${c.name} · ` : `${inr(amount)} received from ${c.name} · `, true);
   if (draft.back) go('customer', draft.back); else go('home');
@@ -1022,7 +1020,7 @@ function Customer() {
 }
 /* Reminder lives in a sheet, so the ledger stays clean. UPI is asked for here, the first time it's needed. */
 function reminderSheet(cid, keepUpi) {
-  if (!keepUpi) trackNow('reminder_opened');
+  if (!keepUpi) track('reminder_opened');
   if (!keepUpi) sheetUpi = null;
   const c = S.customers.find(x => x.id === cid), u = (sheetUpi && sheetUpi.cid === cid) ? sheetUpi : upiFor(c), upis = S.settings.upis || [];
   openSheet(`<h3><svg class="ic"><use href="#i-chat"/></svg> Reminder to ${esc(c.name)}</h3>
@@ -1077,7 +1075,7 @@ function addFirstUpi(cid) {
 function sendSMS(cid) {
   const c = S.customers.find(x => x.id === cid);
   if (!c.phone) return toast('Add a phone number with Edit first');
-  setTimeout(() => trackNow('reminder_sent', { channel: 'sms', tone, lang: c.lang || 'en' }), 0);
+  track('reminder_sent', { channel: 'sms', tone, lang: c.lang || 'en' });
   location.href = `sms:+91${c.phone}?body=${encodeURIComponent($('#msg').value)}`;
 }
 async function aiReminder(cid) {
@@ -1106,12 +1104,9 @@ Tone: ${tone === 'firm' ? 'polite but firm, ask to pay today' : 'warm and friend
 function sendWA(cid) {
   const c = S.customers.find(x => x.id === cid);
   if (!c.phone) return toast('Add a phone number with Edit first');
+  track('reminder_sent', { channel: 'whatsapp', tone, lang: c.lang || 'en' });
   const phone = c.phone.length === 10 ? '91' + c.phone : c.phone;
-  const waUrl = `https://wa.me/${phone}?text=${encodeURIComponent($('#msg').value)}`;
-  // Analytics runs on its own, in parallel: it never waits for, or holds up, opening WhatsApp.
-  setTimeout(() => trackNow('reminder_sent', { channel: 'whatsapp', tone, lang: c.lang || 'en' }), 0);
-  const win = window.open(waUrl, '_blank');
-  if (!win) location.href = waUrl; // popup blocked: open WhatsApp in this tab instead
+  window.open(`https://wa.me/${phone}?text=${encodeURIComponent($('#msg').value)}`, '_blank');
 }
 function recordPay(cid) {
   const amt = +$('#payAmt').value;
