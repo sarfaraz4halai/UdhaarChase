@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <meta name="description" content="Voice-first udhaar khata for kirana shops. Record credit, see who owes, send a reminder with a UPI link. Free, no login.">
-<meta property="og:title" content="Udhaar Chase · Check customers ✓. Cheque customers ₹">
+<meta property="og:title" content="Udhaar Chase · Udhaar tumhara, Chase hamara!">
 <meta property="og:description" content="Keep your udhaar khata and send payment reminders, just by speaking. Free, no login.">
 <meta property="og:image" content="https://udhaarchase.vercel.app/icon-512.png">
 <meta property="og:url" content="https://udhaarchase.vercel.app/">
@@ -181,7 +181,7 @@
   <header>
     <div class="brand"><span class="logo"><svg class="ic"><use href="#i-book"/></svg></span><div style="min-width:0"><h1>Udhaar Chase</h1><small id="shopName"></small></div></div>
     <div class="row" id="hdrBtns" style="gap:8px"><button class="icon-btn" title="How to add entries" onclick="howTo()"><svg class="ic"><use href="#i-info"/></svg></button><button class="icon-btn" title="Add customer" onclick="ed=null;go('edit',null)"><svg class="ic"><use href="#i-user-plus"/></svg></button><button class="icon-btn" id="setBtn" title="Settings" onclick="go('settings')"><svg class="ic"><use href="#i-sliders"/></svg></button></div>
-    <div class="tag-row"><div class="tagline">Check customers ✓. Cheque customers ₹</div><button class="install-pill" id="installRow" hidden onclick="installTap()">Install</button></div>
+    <div class="tag-row"><div class="tagline">Udhaar tumhara, Chase hamara!</div><button class="install-pill" id="installRow" hidden onclick="installTap()">Install</button></div>
   </header>
   <main id="app"></main>
 </div>
@@ -204,7 +204,7 @@ function seed() {
     customers: [], entries: []
   };
 }
-function track(name, props) { try { if (window.posthog && window.posthog.capture) window.posthog.capture(name, props || {}); } catch (err) {} }
+function track(name, props, leaving) { try { if (window.posthog && window.posthog.capture) window.posthog.capture(name, props || {}, leaving ? { send_instantly: true, transport: 'sendBeacon' } : { send_instantly: true }); } catch (err) {} }
 window.addEventListener('error', ev => track('app_error', { message: String(ev.message || '').slice(0, 100) }));
 let S = JSON.parse(localStorage.getItem(KEY) || 'null') || seed();
 if (S.settings && S.settings.key) delete S.settings.key; // AI key option removed: no data goes to Gemini
@@ -1075,7 +1075,7 @@ function addFirstUpi(cid) {
 function sendSMS(cid) {
   const c = S.customers.find(x => x.id === cid);
   if (!c.phone) return toast('Add a phone number with Edit first');
-  track('reminder_sent', { channel: 'sms', tone, lang: c.lang || 'en' });
+  track('reminder_sent', { channel: 'sms', tone, lang: c.lang || 'en' }, true);
   location.href = `sms:+91${c.phone}?body=${encodeURIComponent($('#msg').value)}`;
 }
 async function aiReminder(cid) {
@@ -1104,7 +1104,7 @@ Tone: ${tone === 'firm' ? 'polite but firm, ask to pay today' : 'warm and friend
 function sendWA(cid) {
   const c = S.customers.find(x => x.id === cid);
   if (!c.phone) return toast('Add a phone number with Edit first');
-  track('reminder_sent', { channel: 'whatsapp', tone, lang: c.lang || 'en' });
+  track('reminder_sent', { channel: 'whatsapp', tone, lang: c.lang || 'en' }, true);
   const phone = c.phone.length === 10 ? '91' + c.phone : c.phone;
   window.open(`https://wa.me/${phone}?text=${encodeURIComponent($('#msg').value)}`, '_blank');
 }
@@ -1578,7 +1578,7 @@ async function disablePush() {
 /* ---------- Share the app with other shopkeepers ---------- */
 function shareText() {
   const url = location.origin + '/';
-  return { url, text: `I use Udhaar Chase to keep my udhaar khata and send payment reminders, just by speaking. Free, no login needed.\nCheck customers ✓. Cheque customers ₹\n${url}` };
+  return { url, text: `I use Udhaar Chase to keep my udhaar khata and send payment reminders, just by speaking. Free, no login needed.\nUdhaar tumhara, Chase hamara!\n${url}` };
 }
 async function shareApp() {
   const { url, text } = shareText();
@@ -1590,7 +1590,7 @@ async function shareApp() {
     }
   } catch (e) { if (e && e.name === 'AbortError') return; }
   window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank');
-  track('app_shared', { method: 'whatsapp_link' });
+  track('app_shared', { method: 'whatsapp_link' }, true);
 }
 /* ---------- Indian mobile numbers: stored as 10 digits, shown as 98765 43210 ---------- */
 const phone10 = v => { let d = String(v || '').replace(/\D/g, ''); if (d.length === 12 && d.startsWith('91')) d = d.slice(2); else if (d.length === 11 && d.startsWith('0')) d = d.slice(1); return d; };
