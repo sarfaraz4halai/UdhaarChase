@@ -704,7 +704,7 @@ const LARGE_AMT = 10000;
 function draftWarnings(d) {
   const w = [];
   const sum = d.items.reduce((a, b) => a + (+b.price || 0), 0);
-  if (!d.total) w.push('Total is ₹0. Add the amount.');
+  if (!(d.total > 0)) w.push('Amount must be above ₹0.');
   if (d.type === 'credit' && d.items.length && d.items.every(i => +i.price > 0) && Math.abs(sum - d.total) > 0.5) w.push(`Items add up to ${inr(sum)} but amount is ${inr(d.total)}.`);
   if (d.total > LARGE_AMT) w.push(`${inr(d.total)} is a large amount. Please double-check.`);
   if (d.type === 'credit' && d.due && d.due < todayISO()) w.push('Due date is in the past.');
@@ -771,7 +771,7 @@ function Confirm() {
         <button class="pa ${d.type === 'payment' ? 'act' : ''}" onclick="keepDraft();draft.type='payment';Confirm()"><svg class="ic"><use href="#i-down"/></svg> Payment</button>
       </div>
       <label>Amount</label>
-      <div class="money ${(d.unsure || []).includes('total') && d.src !== 'manual' ? 'warn' : ''}"><span>₹</span><input type="number" inputmode="decimal" id="cTotal" value="${d.total || ''}" placeholder="0" oninput="draft.total=+this.value;drawItemsTotal()"></div>
+      <div class="money ${(d.unsure || []).includes('total') && d.src !== 'manual' ? 'warn' : ''}"><span>₹</span><input type="number" inputmode="decimal" id="cTotal" min="1" step="any" value="${d.total || ''}" placeholder="0" onkeydown="if(event.key==='-'||event.key==='e')event.preventDefault()" oninput="if(+this.value<0)this.value=Math.abs(+this.value);draft.total=+this.value;drawItemsTotal()"></div>
       <label>${d.type === 'payment' ? 'Payment received on' : 'Udhaar given on'}</label><input type="date" id="cAt" max="${todayISO()}" value="${d.at || todayISO()}" onchange="draft.at=this.value">
       ${d.type === 'credit' ? `
         <label>Pay by date</label><input type="date" id="cDue" value="${d.due || addDays(7)}" onchange="draft.due=this.value">
@@ -812,8 +812,7 @@ function confirmEntry() {
     c = { id: uid(), first, last, name, phone: ph, lang: defLang() };
   }
   const amount = r2($('#cTotal').value);
-  if (!amount) return toast('Total cannot be zero');
-  if (amount > LARGE_AMT && !confirm(`Save ${inr(amount)} for ${c.name}? This is a large amount.`)) return;
+  if (!(amount > 0)) return toast('Enter an amount above ₹0');
   if (draft.editId) {
     const o = S.entries.find(x => x.id === draft.editId); if (!o) return go('home');
     snapshot();
@@ -938,6 +937,7 @@ function deleteCustomer(cid) {
   snapshot(); const bal = balance(cid);
   S.customers = S.customers.filter(x => x.id !== cid);
   S.entries = S.entries.filter(e => e.cid !== cid);
+  S.reminders = (S.reminders || []).filter(r => r.cid !== cid);
   logChange(cid, 'delete', `Deleted customer ${c.name} (balance ${inr(bal)})`);
   ed = null; save(); toast(`Deleted ${c.name}`, true); if (view === 'customers') drawCustList(); else go('home');
 }
@@ -1033,6 +1033,11 @@ function Customer() {
       <button class="btn red big2" style="flex:1" onclick="newEntry('${c.id}','credit')">+ Give Udhaar</button>
       <button class="btn big2" style="flex:1" onclick="newEntry('${c.id}','payment')"><svg class="ic"><use href="#i-check"/></svg> Got Payment</button>
     </div>
+    ${(() => { const r = remindersFor(c.id); return r.length ? `<div class="card">
+      <b><svg class="ic"><use href="#i-chat"/></svg> Reminders sent (${r.length})</b>
+      <div class="muted" style="font-size:13px;margin-top:2px">Last: ${chName(r[0].channel)} opened ${ago(r[0].ts)}</div>
+      <div style="margin-top:8px">${r.slice(0, 10).map(x => `<div class="hist">${chName(x.channel)} reminder · ${fmtWhen(x.ts)} · ${inr(x.amount)} due</div>`).join('')}</div>
+    </div>` : ''; })()}
     <div class="card">
       <b>Khata</b>
       <div class="tl" style="margin-top:12px">
@@ -1053,7 +1058,9 @@ function reminderSheet(cid, keepUpi) {
   if (!keepUpi) trackNow('reminder_opened');
   if (!keepUpi) sheetUpi = null;
   const c = S.customers.find(x => x.id === cid), u = (sheetUpi && sheetUpi.cid === cid) ? sheetUpi : upiFor(c), upis = S.settings.upis || [];
+  const lastR = remindersFor(cid)[0], recent = lastR && Date.now() - lastR.ts < 24 * 3600000;
   openSheet(`<h3><svg class="ic"><use href="#i-chat"/></svg> Reminder to ${esc(c.name)}</h3>
+    ${recent ? `<div class="hint" style="color:var(--owe)">Already reminded on ${chName(lastR.channel)} ${ago(lastR.ts)} (${fmtWhen(lastR.ts)}).</div>` : ''}
     <label>Language</label>
     <div>
       <select onchange="S.customers.find(x=>x.id==='${cid}').lang=this.value;save();refreshMsg('${cid}')">
@@ -1102,9 +1109,21 @@ function addFirstUpi(cid) {
   const id = uid(); S.settings.upis = [{ id, label: 'UPI 1', vpa: v }]; S.settings.defaultUpi = id; save();
   toast('UPI ID saved'); reminderSheet(cid);
 }
+// Every time WhatsApp or SMS is opened for a reminder, keep a record on the customer's profile.
+// We only know the app was opened, not that the message was actually sent.
+function logReminder(cid, channel) {
+  S.reminders = S.reminders || [];
+  S.reminders.push({ id: uid(), cid, channel, ts: Date.now(), amount: balance(cid), tone });
+  if (S.reminders.length > 2000) S.reminders = S.reminders.slice(-2000);
+  save();
+}
+const remindersFor = cid => (S.reminders || []).filter(r => r.cid === cid).sort((a, z) => z.ts - a.ts);
+const fmtWhen = ts => new Date(ts).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+const chName = ch => ch === 'whatsapp' ? 'WhatsApp' : 'SMS';
 function sendSMS(cid) {
   const c = S.customers.find(x => x.id === cid);
   if (!c.phone) return toast('Add a phone number with Edit first');
+  logReminder(cid, 'sms');
   setTimeout(() => trackNow('reminder_sent', { channel: 'sms', tone, lang: c.lang || 'en' }), 0);
   location.href = `sms:+91${c.phone}?body=${encodeURIComponent($('#msg').value)}`;
 }
@@ -1136,14 +1155,15 @@ function sendWA(cid) {
   if (!c.phone) return toast('Add a phone number with Edit first');
   const phone = c.phone.length === 10 ? '91' + c.phone : c.phone;
   const waUrl = `https://wa.me/${phone}?text=${encodeURIComponent($('#msg').value)}`;
+  logReminder(cid, 'whatsapp');
   // Analytics runs on its own, in parallel: it never waits for, or holds up, opening WhatsApp.
   setTimeout(() => trackNow('reminder_sent', { channel: 'whatsapp', tone, lang: c.lang || 'en' }), 0);
   const win = window.open(waUrl, '_blank');
   if (!win) location.href = waUrl; // popup blocked: open WhatsApp in this tab instead
 }
 function recordPay(cid) {
-  const amt = +$('#payAmt').value;
-  if (!amt) return toast('Enter an amount');
+  const amt = r2($('#payAmt').value);
+  if (!(amt > 0)) return toast('Enter an amount above ₹0');
   if (!dupOk(cid, 'payment', amt)) return;
   snapshot();
   S.entries.push({ id: uid(), cid, type: 'payment', amount: amt, items: [], due: null, at: todayISO(), ts: Date.now() });
