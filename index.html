@@ -44,7 +44,7 @@
   .icon-btn{width:40px;height:40px;flex:none;display:grid;place-items:center;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.28);color:#fff;border-radius:50%;cursor:pointer}
   main{padding:16px}
   .card{background:var(--card);border-radius:22px;padding:18px;box-shadow:var(--sh);margin-bottom:14px;border:1px solid var(--line)}
-  .big{font-size:38px;font-weight:800;color:var(--owe);letter-spacing:-1px;font-variant-numeric:tabular-nums}
+  .big{overflow-wrap:anywhere;font-size:38px;font-weight:800;color:var(--owe);letter-spacing:-1px;font-variant-numeric:tabular-nums}
   .green{color:var(--g)}
   @keyframes pulse{50%{transform:scale(1.03)}}
   @keyframes ring{0%{box-shadow:0 0 0 0 rgba(207,58,46,.5)}100%{box-shadow:0 0 0 16px rgba(207,58,46,0)}}
@@ -74,9 +74,9 @@
   .list .item{display:flex;align-items:center;gap:12px;padding:12px 2px;border-bottom:1px solid var(--line);cursor:pointer;border-radius:12px;transition:background .15s}
   .list .item:active{background:var(--soft)}
   .list .item:last-child{border-bottom:0}
-  .who{flex:1;min-width:0;font-weight:700;font-size:15.5px;color:var(--ink);letter-spacing:-.1px}
+  .who{flex:1;min-width:0;overflow-wrap:anywhere;font-weight:700;font-size:15.5px;color:var(--ink);letter-spacing:-.1px}
   .who .muted{font-weight:500}
-  .item>b{font-size:16px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .item>b{flex:none;font-size:16px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
   .item .muted{font-weight:400;margin-top:1px;font-size:13px}
   .pill{font-size:11px;font-weight:700;padding:3px 9px;border-radius:20px;background:var(--red2);color:var(--red);margin-left:8px;vertical-align:2px}
   .pill.ok{background:var(--g2);color:var(--g)}
@@ -123,7 +123,7 @@
   .sum>div:first-child{background:linear-gradient(160deg,var(--red2),transparent 75%)}
   .sum>div+div{border-left:1px solid var(--line)}
   .sum .muted{font-size:12.5px;font-weight:600}
-  .sum b{display:block;font-size:26px;font-weight:800;margin:4px 0 2px;letter-spacing:-.8px;font-variant-numeric:tabular-nums}
+  .sum b{display:block;overflow-wrap:anywhere;line-height:1.15;font-size:26px;font-weight:800;margin:4px 0 2px;letter-spacing:-.8px;font-variant-numeric:tabular-nums}
   .sum small{font-size:14px;font-weight:600;color:var(--mute);margin-left:4px}
   .amt-in{font-size:28px!important;font-weight:700;text-align:center;height:60px!important}
   .sug{border:1.5px solid var(--fline);border-radius:14px;margin-top:6px;max-height:220px;overflow:auto;background:var(--card);box-shadow:var(--sh)}
@@ -219,6 +219,37 @@ let save = () => localStorage.setItem(KEY, JSON.stringify(S));
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
 const r2 = n => Math.round((+n || 0) * 100) / 100;
+// Money fields: digits and one decimal point only (max 2 decimals). Strips -, +, spaces and maths
+// like "400-350", which some Android keyboards (e.g. Samsung) still type into number fields.
+const MAX_AMT = 1000000; // ₹10 lakh cap per entry
+// "120425.5" → "1,20,425.5" (Indian grouping); keeps a trailing "." while typing.
+function fmtAmt(v) {
+  v = String(v ?? ''); if (!v) return '';
+  const [i, d] = v.split('.');
+  const g = (i || '0').replace(/\B(?=(\d{2})+(?!\d)(?<=\d)(?=\d{3}$)|(?=(\d{2})*\d{3}$))/g, ',');
+  return g + (d !== undefined ? '.' + d : '');
+}
+const amtVal = el => (el && el.value || '').replace(/,/g, '');
+function amtInput(el) {
+  // Drop ₹, commas, spaces and leading signs; then stop at the first maths sign so "400-350" stays 400, never 400350.
+  let v = (el.value.replace(/[₹,\s]/g, '').replace(/^[^\d.]+/, '').match(/^[\d.]*/) || [''])[0];
+  const i = v.indexOf('.');
+  if (i !== -1) v = v.slice(0, i + 1) + v.slice(i + 1).replace(/\./g, '').slice(0, 2);
+  v = v.replace(/^0+(?=\d)/, '').slice(0, 10);
+  if (+v > MAX_AMT) { v = String(MAX_AMT); toast('Max ₹10,00,000 per entry'); }
+  // Show Indian commas while typing (1,20,425) and keep the cursor after the same digit.
+  const pos = el.selectionStart == null ? el.value.length : el.selectionStart;
+  const before = el.value.slice(0, pos).replace(/[^\d.]/g, '').length;
+  const shown = fmtAmt(v);
+  if (el.value !== shown) {
+    el.value = shown;
+    let n = 0, c = 0; while (c < shown.length && n < before) { if (/[\d.]/.test(shown[c])) n++; c++; }
+    try { el.setSelectionRange(c, c); } catch (e) {}
+  }
+  return v;
+}
+// Big totals: shrink the font so the number fits its box; it only wraps as a last resort.
+const fit = (txt, base) => { const L = String(txt).length; return L <= 9 ? base : L <= 11 ? Math.round(base * .82) : L <= 13 ? Math.round(base * .68) : Math.round(base * .58); };
 const inr = n => { const v = r2(n); return '₹' + v.toLocaleString('en-IN', { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 }); };
 const av = (n, cid, cls) => { let h = 0; for (const ch of String(n)) h = (h * 31 + ch.charCodeAt(0)) % 360; const p = String(n).trim().split(/\s+/); return `<span class="av ${cls || ''}" style="--h:${h}"${cid ? ` onclick="go('customer','${cid}')"` : ''}>${esc(((p[0] || '?')[0] + (p[1] ? p[1][0] : '')).toUpperCase())}</span>`; };
 const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
@@ -327,8 +358,8 @@ function Home() {
   const overdueTotal = S.customers.reduce((a, c) => a + overdueAmt(c.id), 0);
   $('#app').innerHTML = `
     <div class="sum">
-      <div style="cursor:pointer" onclick="showAll()"><span class="muted">To collect ›</span><b style="color:var(--owe)">${inr(outstanding)}</b></div>
-      <div style="cursor:pointer" onclick="homeTab='overdue';homeQuery='';Home()"><span class="muted">Overdue ›</span><b style="color:${overdueTotal ? 'var(--red)' : 'var(--ink)'}">${inr(overdueTotal)}</b><span class="muted" style="font-size:12px">${overdue} ${overdue === 1 ? 'customer' : 'customers'}</span></div>
+      <div style="cursor:pointer" onclick="showAll()"><span class="muted">To collect ›</span><b style="color:var(--owe);font-size:${fit(inr(outstanding), 26)}px">${inr(outstanding)}</b></div>
+      <div style="cursor:pointer" onclick="homeTab='overdue';homeQuery='';Home()"><span class="muted">Overdue ›</span><b style="color:${overdueTotal ? 'var(--red)' : 'var(--ink)'};font-size:${fit(inr(overdueTotal), 26)}px">${inr(overdueTotal)}</b><span class="muted" style="font-size:12px">${overdue} ${overdue === 1 ? 'customer' : 'customers'}</span></div>
     </div>
     ${homeTip()}
     ${S.customers.length ? '' : `<div class="card" style="text-align:center"><b>No customers yet</b><div class="hint">Tap <svg class="ic"><use href="#i-user-plus"/></svg> at the top to add one, or Settings → Import from phonebook.</div><button class="btn light" style="margin-top:12px" onclick="openDemo()">▶ New here? Watch the 2-min demo</button></div>`}
@@ -383,7 +414,7 @@ function deleteDraftEntry() {
 function nudgeIntro() {
   track('nudge_intro_shown');
   openSheet(`<h3>🔔 Daily reminder to chase udhaar</h3>
-    <div class="hint" style="font-size:15px;margin-top:6px">Busy shop, busy day. Every morning at 10 we'll remind you <b>kiska paisa aapko nikalna hai</b>, so no udhaar gets forgotten.</div>
+    <div class="hint" style="font-size:15px;margin-top:6px">Busy shop, busy day. Every morning at 10 we'll remind you <b>who owes you money today</b>, so no udhaar gets forgotten.</div>
     <div class="hint" style="font-size:14px;margin-top:8px">Next, tap <b>Allow</b> on the popup. You can turn this off anytime in Settings.</div>
     <button class="btn" style="margin-top:14px" onclick="nudgeIntroYes()">Turn on reminders</button>
     <button class="btn light" style="margin-top:8px" onclick="nudgeIntroNo()">Not now</button>`);
@@ -443,7 +474,7 @@ function drawSug() {
   box.innerHTML = `<div class="sug">${list.map(c => `<div onclick="pickCust('${c.id}')"><b>${esc(c.name)}</b> <span class="muted">${balance(c.id) > 0 ? '· owes ' + inr(balance(c.id)) : ''}</span></div>`).join('')}
     ${exact ? '' : `<div onclick="newFromQ()" style="color:var(--g);font-weight:600">+ Add new customer “${esc(draft.q.trim())}”</div>`}</div>`;
 }
-function keepDraft() { const a = $('#cAt'); if (a && a.value) draft.at = a.value; const t = $('#cTotal'), d = $('#cDue'); if (t && t.value !== undefined) draft.total = +t.value || 0; if (d && d.value) draft.due = d.value; }
+function keepDraft() { const a = $('#cAt'); if (a && a.value) draft.at = a.value; const t = $('#cTotal'), d = $('#cDue'); if (t && t.value !== undefined) draft.total = +amtVal(t) || 0; if (d && d.value) draft.due = d.value; }
 function pickCust(id) { keepDraft(); draft.cid = id; draft.q = ''; Confirm(); setTimeout(() => { const i = $('#cTotal'); if (i && i.focus) i.focus(); }, 30); }
 function newFromQ() { keepDraft(); const { first, last } = splitName(draft.q); draft.newFirst = first; draft.newLast = last; draft.addNew = true; draft.q = ''; Confirm(); }
 
@@ -531,8 +562,56 @@ function stopWav() {
 }
 function toB64(buf) { let s = ''; const b = new Uint8Array(buf); for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(s); }
 
+// Spoken amounts → digits: "1 lakh 20 thousand 425", "one lakh twenty thousand", "1,20,425", "१ लाख", "20k" all become plain numbers.
+const NUM_WORDS = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20, thirty: 30, forty: 40, fourty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
+const SCALES = { hundred: 100, hundreds: 100, sau: 100, 'सौ': 100, nooru: 100, 'ನೂರು': 100, thousand: 1e3, thousands: 1e3, hazaar: 1e3, hazar: 1e3, hajar: 1e3, 'हज़ार': 1e3, 'हजार': 1e3, saavira: 1e3, savira: 1e3, 'ಸಾವಿರ': 1e3, lakh: 1e5, lakhs: 1e5, lac: 1e5, lacs: 1e5, lak: 1e5, laakh: 1e5, 'लाख': 1e5, laksha: 1e5, 'ಲಕ್ಷ': 1e5, crore: 1e7, crores: 1e7, karod: 1e7, 'करोड़': 1e7, 'ಕೋಟಿ': 1e7, k: 1e3 };
+function spokenNumbers(text) {
+  let s = String(text || '')
+    .replace(/[०-९]/g, d => d.charCodeAt(0) - 0x966).replace(/[೦-೯]/g, d => d.charCodeAt(0) - 0xCE6) // Hindi / Kannada digits
+    .replace(/(\d),(?=\d)/g, '$1')            // 1,20,425 → 120425
+    .replace(/(\d)\s*k\b/gi, '$1 k')          // 20k → 20 k
+    .replace(/(\w)-(\w)/g, '$1 $2')           // twenty-five → twenty five
+    .replace(/(^|\s)(when|won|wan|van|vun)\s+(?=(lakh|lakhs|lac|lak|laakh|crore|thousand|hazaar|hazar)(\s|$))/gi, '$1one ') // speech often hears "one lakh" as "when lakh"
+    .replace(/(^|\s)(to|too|tu)\s+(?=(lakh|lakhs|lac|lak|laakh|crore)(\s|$))/gi, '$1two ')
+    .replace(/(^|\s)(ek|एक|a|an|ondu|ಒಂದು)\s+(?=(lakh|lakhs|lac|laakh|लाख|ಲಕ್ಷ|hazaar|hazar|हज़ार|हजार|thousand|hundred|sau|सौ|saavira|ಸಾವಿರ|crore|करोड़)(\s|$))/gi, '$11 ')
+    .replace(/(^|\s)(dedh|डेढ़)\s+/gi, '$11.5 ').replace(/(^|\s)(dhai|dhaai|ढाई)\s+/gi, '$12.5 ');
+  const toks = s.split(/(\s+)/), out = [];
+  let total = 0, cur = 0, inNum = false, lastWasDigit = false, used = false, buf = [];
+  const flush = () => { if (inNum) { out.push(used ? String(total + cur) : buf.join('')); } inNum = false; total = cur = 0; used = lastWasDigit = false; buf = []; };
+  for (let i = 0; i < toks.length; i++) {
+    const raw = toks[i];
+    if (/^\s+$/.test(raw)) { (inNum ? buf : out).push(raw); continue; }
+    const w = raw.toLowerCase().replace(/[.,!?]+$/, ''), tail = raw.slice(w.length);
+    const isDig = /^\d+(\.\d+)?$/.test(w), word = NUM_WORDS[w], scale = SCALES[w];
+    if (isDig || word !== undefined) {
+      const n = isDig ? +w : word;
+      // "1 lakh 33 303" (speech drops the comma of 33,303): after a lakh/crore, a 1-2 digit group + a 3-digit group = thousands.
+      if (inNum && isDig && lastWasDigit && total >= 1e5 && cur < 100 && /^\d{3}$/.test(w)) { total += cur * 1000; cur = n; buf.push(raw); continue; }
+      if (inNum && isDig && lastWasDigit) { while (buf.length && /^\s+$/.test(buf[buf.length - 1])) buf.pop(); const sp = toks[i - 1]; flush(); out.push(sp); } // "rice 2 500": two separate numbers
+      if (!inNum) inNum = true;
+      if (word !== undefined && !isDig) used = true;
+      cur += n; lastWasDigit = isDig; buf.push(raw);
+      if (tail) { buf.pop(); buf.push(w); flush(); out.push(tail); }
+      continue;
+    }
+    if (scale && inNum && w !== 'and') {
+      used = true; lastWasDigit = false; buf.push(raw);
+      if (scale === 100) cur = (cur || 1) * 100; else { total += (cur || 1) * scale; cur = 0; }
+      if (tail) { flush(); out.push(tail); }
+      continue;
+    }
+    if (inNum && (w === 'and' || w === 'aur') && /^\s+$/.test(toks[i + 1] || '') && (NUM_WORDS[(toks[i + 2] || '').toLowerCase()] !== undefined || /^\d/.test(toks[i + 2] || ''))) { buf.push(raw); lastWasDigit = false; continue; }
+    // trailing spaces in buf belong after the number
+    const sp = []; while (buf.length && /^\s+$/.test(buf[buf.length - 1])) sp.unshift(buf.pop());
+    flush(); out.push(...sp, raw);
+  }
+  const sp = []; while (buf.length && /^\s+$/.test(buf[buf.length - 1])) sp.unshift(buf.pop());
+  flush(); out.push(...sp);
+  return out.join('').replace(/(\d)\.(?=\s|$)/g, '$1');
+}
 async function processText(text) {
   if (!text || !text.trim()) return toast('Say or type something first');
+  text = spokenNumbers(text); // "1 lakh 20 thousand 425" → 120425
   track('voice_heard');
   let parsed, src = 'offline';
   if (S.settings.key) {
@@ -555,7 +634,7 @@ Rules:
 - customer: match a name from KNOWN_CUSTOMERS when it sounds similar. If only a first name is said and several customers share it, return only that first name. Never invent a surname.
 - type: "payment" only if money was received from the customer (paid, kotta, diya, jama). Otherwise "credit".
 - items: only items actually said. price is the line price only if a price was said for that item, else 0. Never guess prices. For a payment, items is [].
-- total: the rupee amount said. If no amount was said, 0 and add "total" to unsure. Never guess. Never negative.
+- total: the rupee amount said, as a plain number. Indian number words count: 1 lakh = 100000, 1 crore = 10000000, "1 lakh 20 thousand 425" or "ek lakh bees hazaar chaar sau pachchees" = 120425, "1,20,425" = 120425, "dedh lakh" = 150000. If no amount was said, 0 and add "total" to unsure. Never guess. Never negative.
 - due_date: only if a day or date was said (e.g. Friday, next week, 5th), as YYYY-MM-DD on or after TODAY; else null.
 - unsure: list every field you guessed or could not hear clearly. Empty list if fully sure.
 - If the input is not a khata entry at all, return customer "", items [], total 0 and unsure ["customer","total"].`;
@@ -771,7 +850,7 @@ function Confirm() {
         <button class="pa ${d.type === 'payment' ? 'act' : ''}" onclick="keepDraft();draft.type='payment';Confirm()"><svg class="ic"><use href="#i-down"/></svg> Payment</button>
       </div>
       <label>Amount</label>
-      <div class="money ${(d.unsure || []).includes('total') && d.src !== 'manual' ? 'warn' : ''}"><span>₹</span><input type="number" inputmode="decimal" id="cTotal" min="1" step="any" value="${d.total || ''}" placeholder="0" onkeydown="if(event.key==='-'||event.key==='e')event.preventDefault()" oninput="if(+this.value<0)this.value=Math.abs(+this.value);draft.total=+this.value;drawItemsTotal()"></div>
+      <div class="money ${(d.unsure || []).includes('total') && d.src !== 'manual' ? 'warn' : ''}"><span>₹</span><input type="text" inputmode="decimal" autocomplete="off" id="cTotal" value="${fmtAmt(d.total || '')}" placeholder="0" oninput="draft.total=+amtInput(this);drawItemsTotal()"></div>
       <label>${d.type === 'payment' ? 'Payment received on' : 'Udhaar given on'}</label><input type="date" id="cAt" max="${todayISO()}" value="${d.at || todayISO()}" onchange="draft.at=this.value">
       ${d.type === 'credit' ? `
         <label>Pay by date</label><input type="date" id="cDue" value="${d.due || addDays(7)}" onchange="draft.due=this.value">
@@ -781,7 +860,7 @@ function Confirm() {
           ${d.items.map((it, i) => `<div class="it-row">
             <input placeholder="e.g. Sugar" value="${esc(it.name)}" oninput="draft.items[${i}].name=this.value">
             <input placeholder="1 kg" value="${it.qty && !(it.qty === 1 && !it.unit) ? it.qty + (it.unit && it.unit !== 'pc' ? ' ' + esc(it.unit) : '') : ''}" oninput="draft.items[${i}].qty=parseFloat(this.value)||1;draft.items[${i}].unit=this.value.replace(/[\\d.\\s]/g,'')">
-            <input type="number" inputmode="decimal" placeholder="—" value="${it.price || ''}" oninput="draft.items[${i}].price=+this.value;drawItemsTotal()">
+            <input type="text" inputmode="decimal" autocomplete="off" placeholder="—" value="${fmtAmt(it.price || '')}" oninput="draft.items[${i}].price=+amtInput(this);drawItemsTotal()">
             <button class="del" title="Remove" onclick="keepDraft();draft.items.splice(${i},1);Confirm()"><svg class="ic"><use href="#i-x"/></svg></button>
           </div>`).join('')}
           <button class="addit" onclick="keepDraft();draft.items.push({name:'',qty:1,unit:'',price:0});Confirm();setTimeout(()=>{const r=document.querySelectorAll('.it-row input');},0)">+ Add item</button>
@@ -811,8 +890,9 @@ function confirmEntry() {
     if (pp) return toast(pp);
     c = { id: uid(), first, last, name, phone: ph, lang: defLang() };
   }
-  const amount = r2($('#cTotal').value);
+  const amount = r2(amtVal($('#cTotal')));
   if (!(amount > 0)) return toast('Enter an amount above ₹0');
+  if (amount > MAX_AMT) return toast('Max ₹10,00,000 per entry. Split it into two entries.');
   if (draft.editId) {
     const o = S.entries.find(x => x.id === draft.editId); if (!o) return go('home');
     snapshot();
@@ -1025,7 +1105,7 @@ function Customer() {
         <button class="pb-btn" title="Edit customer" style="width:40px;height:40px;flex:none" onclick="ed=null;go('edit','${c.id}')"><svg class="ic"><use href="#i-pen"/></svg></button>
       </div>
       <div class="cust-bal">
-        <div class="big ${b <= 0 ? 'green' : ''}" style="font-size:30px">${b < 0 ? '+' + inr(-b) : inr(b)}${b > 0 ? ' <span style="font-size:14px">due</span>' : ''}</div>
+        <div class="big ${b <= 0 ? 'green' : ''}" style="font-size:${fit(inr(Math.abs(b)), 30)}px">${b < 0 ? '+' + inr(-b) : inr(b)}${b > 0 ? ' <span style="font-size:14px">due</span>' : ''}</div>
         <div class="muted" style="font-size:13px">${b > 0 ? (isOverdue(c.id) ? '<svg class="ic"><use href="#i-alert"/></svg> ' + inr(overdueAmt(c.id)) + ' overdue since ' + fmtDate(lastDue(c.id)) : (lastDue(c.id) ? 'Next due ' + fmtDate(lastDue(c.id)) : 'No due date')) : b < 0 ? 'Advance paid: ' + inr(-b) + ' will be adjusted in the next udhaar' : 'All clear 🎉'}</div>
       </div>
     </div>
@@ -1164,6 +1244,7 @@ function sendWA(cid) {
 function recordPay(cid) {
   const amt = r2($('#payAmt').value);
   if (!(amt > 0)) return toast('Enter an amount above ₹0');
+  if (amt > MAX_AMT) return toast('Max ₹10,00,000 per entry');
   if (!dupOk(cid, 'payment', amt)) return;
   snapshot();
   S.entries.push({ id: uid(), cid, type: 'payment', amount: amt, items: [], due: null, at: todayISO(), ts: Date.now() });
@@ -1311,7 +1392,7 @@ function Onboarding() {
       <label>Shop name</label><input value="${esc(ob.shop)}" placeholder="e.g. Sharma Kirana Store" oninput="ob.shop=this.value">
       <label>Your name (optional)</label><input value="${esc(ob.owner)}" placeholder="e.g. Ravi" oninput="ob.owner=this.value">
     </div>
-    ${'Notification' in window && Notification.permission === 'default' ? `<div class="hint" style="text-align:center;font-size:14px;margin:4px 6px 10px">🔔 When Chrome asks <b>“Show notifications?”</b>, tap <b>Allow</b>. We'll remind you every morning at 10: <b>kiska paisa aapko nikalna hai</b>. Turn it off anytime in Settings.</div>` : ''}
+    ${'Notification' in window && Notification.permission === 'default' ? `<div class="hint" style="text-align:center;font-size:14px;margin:4px 6px 10px">🔔 When Chrome asks <b>“Show notifications?”</b>, tap <b>Allow</b>. We'll remind you every morning at 10: <b>who owes you money today</b>. Turn it off anytime in Settings.</div>` : ''}
     <button class="btn" onclick="obNext()">Start my khata</button>`;
 }
 function obNext() {
@@ -1702,9 +1783,9 @@ function startOverTap() {
 function itemsTotal() { return r2((draft.items || []).reduce((a, i) => a + (+i.price || 0), 0)); }
 function drawItemsTotal() {
   const el = $('#itTotal'); if (!el) return;
-  const t = itemsTotal(), amt = r2($('#cTotal') && $('#cTotal').value);
+  const t = itemsTotal(), amt = r2(amtVal($('#cTotal')));
   if (!t) { el.innerHTML = ''; return; }
-  el.innerHTML = `<span>Items total <b>${inr(t)}</b></span>` + (t !== amt ? `<button class="btn light small" style="width:auto" onclick="draft.total=${t};$('#cTotal').value=${t};drawItemsTotal()">Use as amount</button>` : '<span class="muted">✓ matches amount</span>');
+  el.innerHTML = `<span>Items total <b>${inr(t)}</b></span>` + (t !== amt ? `<button class="btn light small" style="width:auto" onclick="draft.total=${t};$('#cTotal').value=fmtAmt(${t});drawItemsTotal()">Use as amount</button>` : '<span class="muted">✓ matches amount</span>');
 }
 // Open the calendar on any tap of a date box (desktop Chrome hides the icon otherwise).
 document.addEventListener('click', e => { const t = e.target; if (t && t.matches && t.matches('input[type=date]') && t.showPicker) { try { t.showPicker(); } catch (err) {} } });

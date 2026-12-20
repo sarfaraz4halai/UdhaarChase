@@ -1,5 +1,5 @@
 // Udhaar Chase service worker: offline shell + daily nudge notifications.
-const SHELL = 'vk-shell-v45';
+const SHELL = 'vk-shell-v50';
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(SHELL).then(c => c.addAll(['./', 'index.html', 'manifest.json', 'icon-192.png', 'icon-512.png'])).then(() => self.skipWaiting()));
 });
