@@ -208,7 +208,10 @@ function track(name, props) { try { if (window.posthog && window.posthog.capture
 // Same as track, but sends at once instead of waiting for PostHog's batch (for key events).
 function trackNow(name, props) { try { if (window.posthog && window.posthog.capture) window.posthog.capture(name, props || {}, { send_instantly: true }); } catch (err) {} }
 window.addEventListener('error', ev => track('app_error', { message: String(ev.message || '').slice(0, 100) }));
+const isNewShop = !localStorage.getItem(KEY);
 let S = JSON.parse(localStorage.getItem(KEY) || 'null') || seed();
+// v24: a link shared from the app carries ?ref=share. Log the first open from it once per phone.
+try { if (new URLSearchParams(location.search).get('ref') === 'share' && !localStorage.getItem('uc-ref-seen')) { localStorage.setItem('uc-ref-seen', '1'); if (window.posthog && posthog.register_once) posthog.register_once({ first_ref: 'share' }); trackNow('app_opened_from_share', { new_shop: isNewShop }); } } catch (err) {}
 if (S.settings && S.settings.key) delete S.settings.key; // AI key option removed: no data goes to Gemini
 if (!S.settings.upis) { S.settings.upis = S.settings.upi ? [{ id: uid(), label: 'Primary', vpa: S.settings.upi }] : []; S.settings.defaultUpi = S.settings.upis[0] ? S.settings.upis[0].id : null; delete S.settings.upi; }
 S.customers.forEach(c => { if (c.first === undefined) { const [f, ...rest] = (c.name || '').split(/\s+/); c.first = f || ''; c.last = rest.join(' '); } c.name = (c.first + (c.last ? ' ' + c.last : '')).trim(); });
@@ -298,6 +301,26 @@ function dueBuckets(cid) {
 function lastDue(cid) { const b = dueBuckets(cid).find(x => x.due); return b ? b.due : null; }
 const overdueAmt = cid => dueBuckets(cid).filter(b => b.due && b.due < todayISO()).reduce((a, b) => a + b.left, 0);
 const isOverdue = cid => balance(cid) > 0 && lastDue(cid) && lastDue(cid) < todayISO();
+/* ---------- v24 analytics helpers: ranges only, never names, phones or exact rupees ---------- */
+const BANDS = [[100, 'under_100'], [500, '100_500'], [1000, '500_1k'], [2000, '1k_2k'], [5000, '2k_5k'], [10000, '5k_10k'], [25000, '10k_25k'], [50000, '25k_50k'], [100000, '50k_1L'], [500000, '1L_5L'], [1000000, '5L_10L']];
+function amtBand(a) { a = +a || 0; if (a <= 0) return '0'; const b = BANDS.find(x => a < x[0]); return b ? b[1] : (a === 1000000 ? '5L_10L' : 'over_10L'); }
+const daysLate = cid => { const d = lastDue(cid); return d && d < todayISO() ? Math.floor((new Date(todayISO()) - new Date(d)) / 86400000) : 0; };
+// Once a day: how much is pending across this shop, and how late. One summary event, no per-customer detail.
+function khataSnapshot() {
+  try {
+    if (!S.customers.length || S.settings.lastSnap === todayISO()) return;
+    const owing = S.customers.filter(c => balance(c.id) > 0);
+    const late = owing.map(c => daysLate(c.id));
+    trackNow('khata_snapshot', {
+      customers_total: S.customers.length, customers_owing: owing.length,
+      pending_band: amtBand(owing.reduce((a, c) => a + balance(c.id), 0)),
+      oldest_days_late: late.length ? Math.max(...late) : 0,
+      overdue_count: late.filter(d => d > 0).length, overdue_30: late.filter(d => d >= 30).length, overdue_90: late.filter(d => d >= 90).length
+    });
+    S.settings.lastSnap = todayISO(); localStorage.setItem(KEY, JSON.stringify(S));
+  } catch (err) {}
+}
+setTimeout(khataSnapshot, 4000);
 
 /* ---------- Router ---------- */
 let view = 'home', param = null, draft = null, tone = 'gentle';
@@ -914,7 +937,7 @@ function confirmEntry() {
   snapshot();
   if (!S.customers.includes(c)) S.customers.push(c);
   const e = { id: uid(), cid: c.id, type: draft.type, amount, items: draft.type === 'credit' ? draft.items.filter(i => i.name && i.name !== 'Items') : [], due: draft.type === 'credit' ? (($('#cDue') && $('#cDue').value) || draft.due || addDays(7)) : null, at: ($('#cAt') && $('#cAt').value) || todayISO(), ts: Date.now() };
-  S.entries.push(e); trackNow('entry_saved', { type: e.type === 'credit' ? 'udhaar' : 'payment', method: draft.src === 'manual' ? 'manual' : 'voice', has_items: e.items.length > 0 }); logChange(c.id, 'add', `Added ${entryText(e).toLowerCase()}${draft.src === 'manual' ? '' : ' by voice'}`);
+  S.entries.push(e); trackNow('entry_saved', { type: e.type === 'credit' ? 'udhaar' : 'payment', method: draft.src === 'manual' ? 'manual' : 'voice', has_items: e.items.length > 0, amount_band: amtBand(amount), cust_key: c.id }); if (e.type === 'payment') trackNow('payment_recorded', Object.assign({ method: draft.src === 'manual' ? 'manual' : 'voice', amount_band: amtBand(amount), cust_key: c.id, left_band: amtBand(balance(c.id)), cleared: balance(c.id) <= 0 }, payTiming(c.id))); logChange(c.id, 'add', `Added ${entryText(e).toLowerCase()}${draft.src === 'manual' ? '' : ' by voice'}`);
   save();
   toast(draft.type === 'credit' ? `Added ${inr(amount)} to ${c.name} · ` : `${inr(amount)} received from ${c.name} · `, true);
   if (draft.back) go('customer', draft.back); else go('home');
@@ -1198,13 +1221,20 @@ function logReminder(cid, channel) {
   save();
 }
 const remindersFor = cid => (S.reminders || []).filter(r => r.cid === cid).sort((a, z) => z.ts - a.ts);
+// For PostHog: was this payment after a reminder, and how many days after? No names or exact amounts are sent.
+function payTiming(cid) {
+  const r = remindersFor(cid)[0];
+  if (!r) return { after_reminder: false };
+  const d = Math.floor((Date.now() - r.ts) / 86400000);
+  return { after_reminder: true, days_since_reminder: d, within_7d: d <= 7 };
+}
 const fmtWhen = ts => new Date(ts).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 const chName = ch => ch === 'whatsapp' ? 'WhatsApp' : 'SMS';
 function sendSMS(cid) {
   const c = S.customers.find(x => x.id === cid);
   if (!c.phone) return toast('Add a phone number with Edit first');
   logReminder(cid, 'sms');
-  setTimeout(() => trackNow('reminder_sent', { channel: 'sms', tone, lang: c.lang || 'en' }), 0);
+  setTimeout(() => trackNow('reminder_sent', { channel: 'sms', tone, lang: c.lang || 'en', cust_key: c.id, due_band: amtBand(balance(c.id)), days_late: daysLate(c.id), reminder_no: remindersFor(c.id).length }), 0);
   location.href = `sms:+91${c.phone}?body=${encodeURIComponent($('#msg').value)}`;
 }
 async function aiReminder(cid) {
@@ -1237,7 +1267,7 @@ function sendWA(cid) {
   const waUrl = `https://wa.me/${phone}?text=${encodeURIComponent($('#msg').value)}`;
   logReminder(cid, 'whatsapp');
   // Analytics runs on its own, in parallel: it never waits for, or holds up, opening WhatsApp.
-  setTimeout(() => trackNow('reminder_sent', { channel: 'whatsapp', tone, lang: c.lang || 'en' }), 0);
+  setTimeout(() => trackNow('reminder_sent', { channel: 'whatsapp', tone, lang: c.lang || 'en', cust_key: c.id, due_band: amtBand(balance(c.id)), days_late: daysLate(c.id), reminder_no: remindersFor(c.id).length }), 0);
   const win = window.open(waUrl, '_blank');
   if (!win) location.href = waUrl; // popup blocked: open WhatsApp in this tab instead
 }
@@ -1249,6 +1279,7 @@ function recordPay(cid) {
   snapshot();
   S.entries.push({ id: uid(), cid, type: 'payment', amount: amt, items: [], due: null, at: todayISO(), ts: Date.now() });
   logChange(cid, 'add', `Added payment ${inr(amt)}`);
+  trackNow('payment_recorded', Object.assign({ method: 'button', amount_band: amtBand(amt), cust_key: cid, left_band: amtBand(balance(cid)), cleared: balance(cid) <= 0 }, payTiming(cid)));
   save(); toast(inr(amt) + ' recorded', true); Customer();
 }
 
@@ -1720,7 +1751,7 @@ async function disablePush() {
 }
 /* ---------- Share the app with other shopkeepers ---------- */
 function shareText() {
-  const url = location.origin + '/';
+  const url = location.origin + '/?ref=share';
   return { url, text: `I use Udhaar Chase to keep my udhaar khata and send payment reminders, just by speaking. Free, no login needed.\nUdhaar tumhara, Chase hamara!\n${url}` };
 }
 async function shareApp() {
